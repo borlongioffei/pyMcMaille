@@ -4,8 +4,8 @@
 # Copyright (C) 2002-2006 Armel Le Bail (original FORTRAN McMaille 4.00)
 # Copyright (C) 2026 McMaille-Py contributors (Python port and optimisations)
 # Licensed under the GNU GPL v3 or later; see the LICENSE file.
-"""Output files: readable report, CIF files of the best cells, CSV table of
-all proposals, CHEKCELL .ckm list and the black-box -new.dat file."""
+"""Output files: readable report, CSV table of all proposals, CHEKCELL .ckm
+list and the black-box -new.dat file."""
 import csv
 import datetime
 import math
@@ -35,7 +35,7 @@ def fmt_esd(value, esd, max_dec=5):
 
 
 def _cell_fixed(sysid):
-    """Which of the 6 cell parameters are free (True) for the CIF esd."""
+    """Which of the 6 cell parameters are free (True) for the esd."""
     if sysid == K.CUBIC:
         return [True, False, False, False, False, False]
     if sysid in (K.HEXAGONAL, K.RHOMBOHEDRAL, K.TETRAGONAL):
@@ -71,7 +71,7 @@ def _hkl_str(h):
 # ---------------------------------------------------------------------------
 #  Report
 # ---------------------------------------------------------------------------
-def write_report(path, inp, prob, opts, plan_reports, ranked, best, cif_files,
+def write_report(path, inp, prob, opts, plan_reports, ranked, best,
                  elapsed, log, interrupted, store, two_phase=None):
     now = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     L = []
@@ -117,9 +117,9 @@ def write_report(path, inp, prob, opts, plan_reports, ranked, best, cif_files,
             w('  %d. %-12s %s  a=%s b=%s c=%s  al=%s be=%s ga=%s  V=%s'
               % (rank, SYS_NAMES[sol.sysid], sol.centring, s[0], s[1], s[2], s[3], s[4],
                  s[5], fmt_esd(a['volume'], a['volume_esd'], 2)))
-            w('     %d/%d peaks indexed, M(%d)=%.1f, F(%d)=%.1f, Score=%.1f   -> %s'
+            w('     %d/%d peaks indexed, M(%d)=%.1f, F(%d)=%.1f, Score=%.1f'
               % (a['n_indexed'], a['n_peaks'], a['n_fom'], a['m20'], a['n_fom'], a['f20'],
-                 a['score'], os.path.basename(cif_files[rank - 1]) if rank <= len(cif_files) else '-'))
+                 a['score']))
         w('')
     w(' OBSERVED PEAKS (%d)' % prob.n)
     w('    #    2theta      d(A)      I(rel)    W')
@@ -158,9 +158,7 @@ def write_report(path, inp, prob, opts, plan_reports, ranked, best, cif_files,
         s = cell_strings(sol.sysid, a)
         w(LINE)
         title = 'BEST SOLUTION' if rank == 1 else 'SOLUTION %d' % rank
-        w(' %s  (rank %d)%s' % (title, rank,
-                                ('   ->  %s' % os.path.basename(cif_files[rank - 1]))
-                                if rank <= len(cif_files) else ''))
+        w(' %s  (rank %d)' % (title, rank))
         w(LINE)
         w('  crystal system : %-13s lattice : %s      holohedral space group : %s (No. %d)'
           % (SYS_NAMES[sol.sysid], sol.centring, a['sg_name'], a['sg_number']))
@@ -220,8 +218,6 @@ def write_report(path, inp, prob, opts, plan_reports, ranked, best, cif_files,
         if a.get('same_as'):
             note = 'equivalent to #%d' % a['same_as']
         else:
-            if any(sol is b for b in best):
-                note = 'CIF %d' % ([id(b) for b in best].index(id(sol)) + 1)
             if a.get('supercell_of'):
                 note += ('; ' if note else '') + 'supercell (x%d) of #%d' % (
                     a['supercell_of'][1], a['supercell_of'][0])
@@ -284,8 +280,7 @@ def write_report(path, inp, prob, opts, plan_reports, ranked, best, cif_files,
       % (SYS_NAMES[top.sysid], top.centring, *a['cell'], a['volume']))
     w(' As recommended for McMaille, check the highest-symmetry / smallest-volume cells with')
     w(' a high figure of merit that index all lines, then confirm by whole-pattern fitting')
-    w(' (Le Bail or Pawley).  The CIF files contain the refined cells, the lattice, the')
-    w(' holohedral space group (all lattice reflections allowed) and the indexed peaks.')
+    w(' (Le Bail or Pawley), starting from the holohedral space group of the lattice.')
     w(LINE)
     _write(path, L)
 
@@ -300,122 +295,6 @@ def _nthreads():
         import numba
         return numba.get_num_threads()
     return 1
-
-
-# ---------------------------------------------------------------------------
-#  CIF
-# ---------------------------------------------------------------------------
-def _cif_text(s):
-    s = s.replace('\n', ' ').strip()
-    if not s:
-        return "'?'"
-    if "'" not in s:
-        return "'%s'" % s
-    if '"' not in s:
-        return '"%s"' % s
-    return '\n;\n%s\n;' % s
-
-
-def write_cif(path, name, rank, inp, prob, sol, opts):
-    a = sol.analysis
-    s = cell_strings(sol.sysid, a)
-    block = ''.join(ch if ch.isalnum() or ch in '_-' else '_' for ch in name)
-    now = datetime.datetime.now()
-    rows = a['rows']
-    idx_rows = [r for r in rows if r['indexed']]
-    L = []
-    w = L.append
-    w('#\\#CIF_1.1')
-    w('#' + '=' * 78)
-    w('# Unit cell from powder indexing - McMaille-Py %s (rank %d)' % (__version__, rank))
-    w('# Input file: %s' % os.path.basename(inp.path))
-    w('# Indexing gives the lattice only: there are no atomic positions here.')
-    w('# The space group is the holohedry of the lattice (no extinction other')
-    w('# than the lattice centring), suitable for Le Bail / Pawley fitting.')
-    w('#' + '=' * 78)
-    w('')
-    w('data_%s_rank%d' % (block, rank))
-    w('')
-    w('_audit_creation_date              %s' % now.strftime('%Y-%m-%d'))
-    w('_audit_creation_method            %s'
-      % _cif_text('McMaille-Py %s, Python port of McMaille 4.00 (A. Le Bail)' % __version__))
-    w('_computing_cell_refinement        %s'
-      % _cif_text('McMaille-Py: least squares on 2theta, %s'
-                  % ('zero shift refined' if a['zero_refined'] else 'zero shift fixed')))
-    w('_computing_structure_solution     %s'
-      % _cif_text('McMaille-Py indexing (Monte Carlo / grid search)'))
-    w('_chemical_name_common             %s' % _cif_text(inp.title or '?'))
-    w('')
-    w('_diffrn_radiation_wavelength      %.6f' % inp.wavelength)
-    w('_cell_measurement_reflns_used     %d' % a['n_indexed'])
-    th = [r['tt_corr'] / 2 for r in idx_rows] or [0.0]
-    w('_cell_measurement_theta_min       %.4f' % min(th))
-    w('_cell_measurement_theta_max       %.4f' % max(th))
-    w('')
-    w('_space_group_crystal_system       %s'
-      % ('trigonal' if sol.sysid == K.RHOMBOHEDRAL else SYS_NAMES[sol.sysid]))
-    w('_space_group_name_H-M_alt         %s' % _cif_text(a['sg_name']))
-    w('_space_group_IT_number            %d' % a['sg_number'])
-    w('_symmetry_cell_setting            %s'
-      % ('rhombohedral' if sol.sysid == K.RHOMBOHEDRAL else SYS_NAMES[sol.sysid]))
-    w('_symmetry_space_group_name_H-M    %s' % _cif_text(a['sg_name'].replace(' :H', '')))
-    w('_symmetry_Int_Tables_number       %d' % a['sg_number'])
-    w('')
-    w('loop_')
-    w('_space_group_symop_id')
-    w('_space_group_symop_operation_xyz')
-    for i, op in enumerate(a['symops'], start=1):
-        w('%3d  %s' % (i, op))
-    w('')
-    w('_cell_length_a                    %s' % s[0])
-    w('_cell_length_b                    %s' % s[1])
-    w('_cell_length_c                    %s' % s[2])
-    w('_cell_angle_alpha                 %s' % s[3])
-    w('_cell_angle_beta                  %s' % s[4])
-    w('_cell_angle_gamma                 %s' % s[5])
-    w('_cell_volume                      %s' % fmt_esd(a['volume'], a['volume_esd'], 3))
-    w('_cell_formula_units_Z             ?')
-    w('')
-    det = ('Indexing figures of merit (first %d indexed lines):\n'
-           '  M(%d) = %.2f (de Wolff), F(%d) = %.2f (%.4f, %d) (Smith & Snyder)\n'
-           '  McMaille Rp = %.4f, Score = %.2f, peaks indexed %d of %d\n'
-           '  zero shift added to 2theta = %s deg%s\n'
-           '  rms 2theta residual = %.4f deg; cell found %d time(s); %s'
-           % (a['n_fom'], a['n_fom'], a['m20'], a['n_fom'], a['f20'], a['eps_tt'],
-              a['ncalc'], a['rp_best'], a['score'], a['n_indexed'], a['n_peaks'],
-              fmt_esd(a['zero'], a['zero_esd'], 4),
-              '' if a['zero_refined'] else ' (not refined)',
-              a['sigma_tt'], sol.nsol, sol.stage))
-    w('_refine_special_details')
-    w(';')
-    for ln in det.split('\n'):
-        w(ln)
-    w(';')
-    w('')
-    w('# Observed peak list (2theta corrected by the zero shift)')
-    w('loop_')
-    w('_pd_peak_id')
-    w('_pd_peak_2theta_centroid')
-    w('_pd_peak_d_spacing')
-    w('_pd_peak_intensity')
-    w('_pd_peak_width_2theta')
-    for r in rows:
-        w('%4d %10.4f %10.5f %10.3f %7.4f'
-          % (r['i'], r['tt_corr'], r['d_obs'], r['intensity'], prob.width[r['i'] - 1]))
-    w('')
-    w('# Indexed reflections (calculated d spacing and 2theta)')
-    w('loop_')
-    w('_refln_index_h')
-    w('_refln_index_k')
-    w('_refln_index_l')
-    w('_refln_d_spacing')
-    w('_pd_refln_peak_id')
-    for r in idx_rows:
-        h = r['hkl']
-        w('%4d %4d %4d %10.5f %4d' % (h[0], h[1], h[2], r['d_calc'], r['i']))
-    w('')
-    w('#END of data_%s_rank%d' % (block, rank))
-    _write(path, L)
 
 
 # ---------------------------------------------------------------------------

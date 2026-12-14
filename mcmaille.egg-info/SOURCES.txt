@@ -6,6 +6,7 @@ mcmaille/__main__.py
 mcmaille/analysis.py
 mcmaille/cli.py
 mcmaille/crystal.py
+mcmaille/gui.py
 mcmaille/inputfile.py
 mcmaille/kernels.py
 mcmaille/output.py

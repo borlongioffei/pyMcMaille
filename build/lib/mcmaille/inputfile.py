@@ -70,6 +70,12 @@ class McMailleInput:
     intensity: List[float] = field(default_factory=list)
     width: List[float] = field(default_factory=list)  # full widths W
     given_as_d: bool = False
+    # all peaks of the file as read (positions before d->2theta conversion
+    # and zero correction, widths as given when W < 0), sorted by 2theta
+    raw_pos: List[float] = field(default_factory=list)
+    raw_intensity: List[float] = field(default_factory=list)
+    raw_width: List[float] = field(default_factory=list)
+    systems: List[int] = field(default_factory=list)   # crystal systems to search
     raw_lines: List[str] = field(default_factory=list)
     warnings: List[str] = field(default_factory=list)
 
@@ -213,6 +219,7 @@ def read_input(path):
     if len(pos) < 3:
         raise InputError('at least 3 peak positions are needed (found %d)' % len(pos))
 
+    rawp = list(pos)
     if pos[1] < pos[0]:                       # d spacings
         inp.given_as_d = True
         conv = []
@@ -222,6 +229,8 @@ def read_input(path):
                 raise InputError('d = %g too small for the wavelength' % d)
             conv.append(2.0 * math.degrees(math.asin(x)))
         pos = conv
+    raw_pos = list(rawp)
+    raw_wid = list(wid)
     if inp.w < 0:
         wid = [x * (-inp.w) for x in wid]
     pos = [p + zero for p in pos]
@@ -231,9 +240,106 @@ def read_input(path):
     pos = [pos[i] for i in order]
     inten = [inten[i] for i in order]
     wid = [wid[i] for i in order]
+    inp.raw_pos = [raw_pos[i] for i in order]
+    inp.raw_intensity = list(inten)
+    inp.raw_width = [raw_wid[i] for i in order]
     if any(i <= 0 for i in inten):
         inp.warnings.append('some intensities are <= 0')
     if inp.blackbox and len(pos) > 20:
         pos, inten, wid = pos[:20], inten[:20], wid[:20]
     inp.tth, inp.intensity, inp.width = pos, inten, wid
+    inp.systems = systems_from_codes(inp)
     return inp
+
+
+def systems_from_codes(inp):
+    """Crystal systems to search, from the McMaille symmetry codes.
+
+    The second code may be 1 (hexagonal), 2 (rhombohedral) or, as an
+    extension of McMaille-Py, 3 (both)."""
+    from . import kernels as K
+    if inp.blackbox:
+        out = [K.CUBIC, K.HEXAGONAL, K.RHOMBOHEDRAL, K.TETRAGONAL,
+               K.ORTHORHOMBIC, K.MONOCLINIC]
+        if not inp.no_triclinic:
+            out.append(K.TRICLINIC)
+        return out
+    n = inp.nsys
+    out = []
+    if n[0]:
+        out.append(K.CUBIC)
+    if n[1] in (1, 3):
+        out.append(K.HEXAGONAL)
+    if n[1] in (2, 3):
+        out.append(K.RHOMBOHEDRAL)
+    if n[2]:
+        out.append(K.TETRAGONAL)
+    if n[3]:
+        out.append(K.ORTHORHOMBIC)
+    if n[4]:
+        out.append(K.MONOCLINIC)
+    if n[5]:
+        out.append(K.TRICLINIC)
+    return out
+
+
+def peaks_to_tth(inp, raw_pos, wavelength, zero, given_as_d):
+    """Positions as read -> 2theta (deg) with the zero point added."""
+    out = []
+    for p in raw_pos:
+        if given_as_d:
+            x = wavelength / (2.0 * p)
+            if x >= 1.0:
+                raise InputError('d = %g too small for the wavelength' % p)
+            p = 2.0 * math.degrees(math.asin(x))
+        out.append(p + zero)
+    return out
+
+
+def write_input(path, inp, include=None):
+    """Write a McMaille .dat file from an input object.  Peaks not in
+    `include` (indices into the raw peak list) are written as comments."""
+    from . import kernels as K
+    if include is None:
+        include = range(len(inp.raw_pos))
+    include = set(include)
+    sysset = set(inp.systems)
+    lines = [inp.title or 'McMaille-Py',
+             '! Wavelength, zeropoint, Ngrid']
+    if inp.blackbox:
+        ng = 4 if inp.blackbox_grid else (-3 if inp.no_triclinic else 3)
+        lines.append('%.6f %.5f %d' % (inp.wavelength, inp.zero, ng))
+    else:
+        lines.append('%.6f %.5f %d' % (inp.wavelength, inp.zero, inp.ngrid))
+        hexcode = (1 if K.HEXAGONAL in sysset else 0) + \
+                  (2 if K.RHOMBOHEDRAL in sysset else 0)
+        codes = [int(K.CUBIC in sysset), hexcode, int(K.TETRAGONAL in sysset),
+                 int(K.ORTHORHOMBIC in sysset), int(K.MONOCLINIC in sysset),
+                 int(K.TRICLINIC in sysset)]
+        lines += ['! Codes for symmetry (cub hex/rho tet ort mon tri;'
+                  ' 3 = hexagonal + rhombohedral)',
+                  ' '.join(str(c) for c in codes),
+                  '! W, Nind', '%g %d' % (inp.w, inp.nind),
+                  '! Pmin, Pmax, Vmin, Vmax, Rmin, Rmax, Rmaxref']
+        if inp.limits is not None:
+            lines.append('-1. 0. %g %g %g %g %g' % (inp.vmin, inp.vmax, inp.rmin,
+                         -inp.rmax if inp.rmax_dynamic else inp.rmax, inp.rmaxref))
+            lines += ['! a_min a_max b_min b_max c_min c_max alpha_min alpha_max'
+                      ' beta_min beta_max gamma_min gamma_max',
+                      ' '.join('%g' % x for x in inp.limits)]
+        else:
+            lines.append('%g %g %g %g %g %g %g' % (inp.pmin, inp.pmax, inp.vmin,
+                         inp.vmax, inp.rmin,
+                         -inp.rmax if inp.rmax_dynamic else inp.rmax, inp.rmaxref))
+        if inp.ngrid in (1, 2):
+            lines += ['! Spar Sang', '%g %g' % (inp.spar, inp.sang)]
+        if inp.ngrid in (0, 2):
+            lines += ['! Ntests, Nruns', '%d %d' % (
+                round(-inp.ntests if inp.ntests_scaled else inp.ntests), inp.nruns)]
+    lines.append('!  %s   Intensity%s' % ('d(A)' if inp.given_as_d else '2-theta',
+                                         '   Width' if inp.w < 0 else ''))
+    for i, (p, it, wd) in enumerate(zip(inp.raw_pos, inp.raw_intensity, inp.raw_width)):
+        txt = '%.5f %.4f' % (p, it) + ((' %.4f' % wd) if inp.w < 0 else '')
+        lines.append(txt if i in include else '! ' + txt + '   (excluded)')
+    with open(path, 'w') as f:
+        f.write('\n'.join(lines) + '\n')

@@ -116,22 +116,8 @@ def _box(sysid, a, b, c, al, be, ga):
 def build_plan(inp, prob):
     """Translate the McMaille control parameters into a list of stages."""
     stages = []
-    systems = []
-    nsys = inp.nsys
-    if nsys[0]:
-        systems.append(K.CUBIC)
-    if nsys[1] == 1 or inp.blackbox:
-        systems.append(K.HEXAGONAL)
-    if nsys[1] == 2 or inp.blackbox:
-        systems.append(K.RHOMBOHEDRAL)
-    if nsys[2]:
-        systems.append(K.TETRAGONAL)
-    if nsys[3]:
-        systems.append(K.ORTHORHOMBIC)
-    if nsys[4]:
-        systems.append(K.MONOCLINIC)
-    if nsys[5]:
-        systems.append(K.TRICLINIC)
+    wanted = set(inp.systems)
+    systems = [x for x in C.SEARCH_ORDER if x in wanted]
 
     d1, d2, d3 = prob.dmax
     if inp.blackbox:
@@ -418,7 +404,10 @@ class StageReport:
 
 
 class Searcher:
-    def __init__(self, inp, prob, store, opts, log):
+    def __init__(self, inp, prob, store, opts, log, on_message=None):
+        self.on_message = on_message      # callback(kind, text), kind = 'line'/'progress'
+        self._live_stop = None            # stop flag array of the running kernel
+        self.stop_requested = False
         self.inp = inp
         self.prob = prob
         self.store = store
@@ -439,11 +428,23 @@ class Searcher:
                 sys.stdout.write('\r' + ' ' * 79 + '\r')
             print(msg, flush=True)
         self.log.append(msg)
+        if self.on_message is not None:
+            self.on_message('line', msg)
 
     def _progress(self, msg):
         if self.tty:
             sys.stdout.write('\r' + msg[:79].ljust(79))
             sys.stdout.flush()
+        if self.on_message is not None:
+            self.on_message('progress', msg.strip())
+
+    def request_stop(self):
+        """Stop the search as soon as possible (thread safe): the running
+        kernel sees the flag within its current trial."""
+        self.stop_requested = True
+        st = self._live_stop
+        if st is not None:
+            st[0] = 2
 
     def _time_left(self):
         if self.opts.time_limit <= 0:
@@ -576,6 +577,8 @@ class Searcher:
     def run(self, stages):
         hit = None          # (system, symmetry level) of an Rp < Rmin result
         for stage in stages:
+            if self.stop_requested:
+                self.interrupted = True
             if self.interrupted or self.store.full:
                 break
             if self.interesting:
@@ -606,6 +609,10 @@ class Searcher:
                 self.interrupted = True
                 rep.stopped = 'interrupted by user'
                 self._out('   interrupted by user (Ctrl-C): saving results...')
+            if self.stop_requested and not self.interrupted:
+                self.interrupted = True
+                rep.stopped = 'stopped by user'
+                self._out('   stopped by user: saving results...')
             rep.seconds = time.time() - t1
             rate = rep.trials / rep.seconds if rep.seconds > 0 else 0.0
             self._out('   done: %s trials, %d refinements, %.1f s (%s/s), '
@@ -653,8 +660,11 @@ class Searcher:
         sol_rp2 = np.zeros((nch, SOL_BUFFER))
         sol_ni = np.zeros((nch, SOL_BUFFER), dtype=np.int64)
         sol_n = np.zeros(nch, dtype=np.int64)
+        self._live_stop = stop
         kargs = prob.kernel_args()
         for run in range(stage.nruns):
+            if self.stop_requested:
+                break
             if self.interrupted or self.interesting or self.store.full:
                 break
             if not self._time_left():
@@ -700,6 +710,8 @@ class Searcher:
                                % (run + 1, stage.nruns, 100 * frac,
                                   _fmt_big(tried - tried0),
                                   ('%.4f' % rep.best_rp) if rep.best_rp < 1 else '-'))
+                if stop[0] == 2 or self.stop_requested:
+                    break
                 if stop[0]:
                     self.interesting = True
                     rep.stopped = 'Rp < Rmin found (interesting result)'
@@ -754,6 +766,7 @@ class Searcher:
         sol_rp2 = np.zeros((nw, SOL_BUFFER))
         sol_ni = np.zeros((nw, SOL_BUFFER), dtype=np.int64)
         sol_n = np.zeros(nw, dtype=np.int64)
+        self._live_stop = stop
         kargs = prob.kernel_args()
         pos = 0
         chunk = 20000
@@ -777,6 +790,8 @@ class Searcher:
             self._progress('   grid %5.1f%%  best Rp %s' % (
                 100 * pos / total,
                 ('%.4f' % rep.best_rp) if rep.best_rp < 1 else '-'))
+            if stop[0] == 2 or self.stop_requested:
+                break
             if stop[0]:
                 self.interesting = True
                 rep.stopped = 'Rp < Rmin found (interesting result)'

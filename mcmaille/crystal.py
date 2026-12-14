@@ -352,7 +352,7 @@ def count_distinct(q_sorted, rel=1e-7):
 
 
 # ---------------------------------------------------------------------------
-#  Holohedral space groups (for the CIF files)
+#  Holohedral space groups (shown in the report and the results window)
 # ---------------------------------------------------------------------------
 _I3 = np.eye(3, dtype=int)
 _GEN = {

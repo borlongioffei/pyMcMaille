@@ -1,5 +1,6 @@
 numpy>=1.22
 numba>=0.57
+matplotlib>=3.5
 
 [test]
 pytest

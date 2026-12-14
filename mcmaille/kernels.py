@@ -544,7 +544,7 @@ def propose(sysid, npar, cur, ip, pmin, pmax, vmin, vmax, rng, ich,
 # --------------------------------------------------------------------------
 #  Monte Carlo epoch: every chain runs `ntrial` trials
 # --------------------------------------------------------------------------
-@njit(cache=True, parallel=True)
+@njit(cache=True, parallel=True, nogil=True)
 def mc_epoch(sysid, X, nh, qcut, maxkeep, tab_lo, tab_hi, tab_scale,
              qlo, qhi, tto, w2, iobs, sumi, lam, qobs, wobs,
              pmin, pmax, vmin, vmax, nmax, nindtol, rmaxkeep, rp2max, rmi,
@@ -670,7 +670,7 @@ def mc_epoch(sysid, X, nh, qcut, maxkeep, tab_lo, tab_hi, tab_scale,
 # --------------------------------------------------------------------------
 #  Grid search epoch: worker w scans grid points [lo_w, hi_w)
 # --------------------------------------------------------------------------
-@njit(cache=True, parallel=True)
+@njit(cache=True, parallel=True, nogil=True)
 def grid_epoch(sysid, X, nh, qcut, maxkeep, tab_lo, tab_hi, tab_scale,
                qlo, qhi, tto, w2, iobs, sumi, lam, qobs, wobs,
                gmin, gstep, gcount, ordered_abc, vmin, vmax,

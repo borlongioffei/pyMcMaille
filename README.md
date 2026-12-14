@@ -10,8 +10,9 @@ grid search.
 
 It is a Python rewrite of [McMaille 4.00](http://www.cristal.org/McMaille/)
 by Armel Le Bail, built around a faster algorithm. It reads the **same
-input files**. It writes a **readable report** and **CIF files of the three
-best cells**.
+input files**. It writes a **readable report** and, at the end of the run,
+opens an **interactive window** where you compare the cells found with your
+pattern, change the peaks, the systems and the limits, and run again.
 
 - **Same input**: your existing McMaille `.dat` files work unchanged, in
   manual mode, black box mode and grid search mode.
@@ -22,8 +23,10 @@ best cells**.
   identified. When several cells describe the same lattice, the
   highest-symmetry one is shown first, and supercells are flagged.
 - **Readable results**: a report with the refined cells and their esd's,
-  figures of merit, the full hkl table and the unindexed peaks. Each of the
-  best cells is also written as a CIF file.
+  figures of merit, the full hkl table and the unindexed peaks.
+- **Interactive**: the results window plots the input lines with the
+  reflections of each cell found, links every peak to its hkl, and lets you
+  edit the setup and rerun without touching the `.dat` file.
 
 > If pyMcMaille is useful in your work, please cite the original method:
 > **A. Le Bail, *Powder Diffraction* 19 (2004) 249–254.**
@@ -36,6 +39,7 @@ best cells**.
 - [Quick start](#quick-start)
 - [Input file](#input-file)
 - [Output files](#output-files)
+- [Results window](#results-window)
 - [Command line options](#command-line-options)
 - [How it works](#how-it-works)
 - [Performance](#performance)
@@ -53,9 +57,11 @@ cd pyMcMaille
 pip install .
 ```
 
-You need Python ≥ 3.9. The requirements, [numpy](https://numpy.org) and
-[numba](https://numba.pydata.org), are installed automatically. numba
-compiles the search kernels to machine code. The **first run takes about
+You need Python ≥ 3.9. The requirements, [numpy](https://numpy.org),
+[numba](https://numba.pydata.org) and [matplotlib](https://matplotlib.org),
+are installed automatically. The results window also needs tkinter, which
+comes with most Python builds (Debian/Ubuntu: `sudo apt install python3-tk`).
+numba compiles the search kernels to machine code. The **first run takes about
 30 s** to compile them; the compiled code is cached for later runs.
 
 > Without numba the program still runs, but as pure Python it is far too
@@ -80,7 +86,7 @@ Excerpt from the report for the example (a monoclinic phase measured at
  RESULT AT A GLANCE
 ------------------------------------------------------------------------------
   1. monoclinic   P  a=14.473(16) b=5.501(6) c=11.604(13)  al=90 be=112.34(4) ga=90  V=854(2)
-     17/19 peaks indexed, M(17)=17.4, F(17)=117.6, Score=30.2   -> example_of_input_best1.cif
+     17/19 peaks indexed, M(17)=17.4, F(17)=117.6, Score=30.2
   2. monoclinic   P  a=14.450(17) b=5.490(6) c=11.598(13)  al=90 be=112.42(5) ga=90  V=851(3)
      ...
 
@@ -149,17 +155,53 @@ For an input `NAME.dat`:
 | file | content |
 |---|---|
 | `NAME_report.txt` | The readable report: result at a glance, input summary, search summary, detailed best solutions (refined cell with esd's, zero shift, M(N), F(N), Rp, full hkl table with unindexed peaks), ranked list of all cells, best cell of each crystal system |
-| `NAME_best1.cif` … `NAME_best3.cif` | One CIF per best cell, each a **different lattice**: refined cell with esd's, crystal system, lattice centring, holohedral space group with its symmetry operators, wavelength, figures of merit, observed peaks and indexed reflections |
 | `NAME_cells.csv` | All analysed cells and their figures of merit (spreadsheet friendly) |
 | `NAME.ckm` | Cell list in the CHEKCELL format |
 | `NAME-new.dat` | Black box mode only: a control file for a further manual run |
 
-> **Note:** indexing determines the lattice, not the atomic structure, so
-> the CIF files contain no atom sites. The space group written is the
-> holohedry of the lattice, so no reflection is excluded except by the
-> centring. That is the usual starting point for a Le Bail or Pawley fit
-> (FullProf, GSAS-II, TOPAS, Jana…), after which you can look for
-> systematic extinctions.
+Runs started from the results window write the same files with a run
+number: `NAME_run2_report.txt`, `NAME_run2_cells.csv`, …
+
+## Results window
+
+When the search ends, a window opens with the results (skip it with
+`--no-gui`; it is also skipped when there is no display).
+
+![Results window](docs/results_window.png)
+
+- **Plot**: every input line is drawn as a Lorentzian with its width W as
+  FWHM and its intensity as height. The black curve is their sum. Indexed
+  peaks are blue, unindexed peaks red, excluded peaks dashed grey. The panel
+  below shows the reflections calculated for the selected cell: green ticks
+  are assigned to a peak, grey ticks are not. The matplotlib toolbar zooms
+  and pans.
+- **Cell selector**: a drop-down list with the first 10 different cells,
+  best first. Choosing one redraws its reflections and fills in the peak
+  list and the cell details (space group, M(N), F(N), Rp).
+- **Peak list**: click the ☑/☐ box (or press Space) to include or exclude a
+  peak. Selecting a peak highlights it in the plot with its reflection(s)
+  and hkl. Clicking a peak or a reflection in the plot selects the matching
+  row; a reflection with no peak is labelled in the status bar.
+  *Exclude unindexed* drops every peak that the selected cell does not
+  index.
+- **Cell parameters**: edit the free parameters of the selected cell (and
+  the zero shift), then press *Apply* to recalculate the reflections, the
+  assignment and Rp. *Use as search limits* sets up a narrow search around
+  the cell (± % on lengths, ± degrees on free angles).
+- **Search setup** tab: the mode (Monte Carlo, grid, both, black box), the
+  crystal systems to search (tick boxes), the wavelength, zero point, W,
+  Nind, Rmin, Rmax, Rmaxref, Ntests, Nruns, Spar, Sang, a time limit, and
+  the min/max of a, b, c, α, β, γ and V.
+- **Run** starts a new search with these values and the included peaks.
+  The search runs in the background, its log appears in the *Log* tab, and
+  **Stop** ends it within a fraction of a second, keeping the cells found
+  so far. *Save .dat* writes the current setup as a McMaille input file,
+  with the excluded peaks commented out. *Show report* opens the report of
+  the last run.
+
+The window needs **tkinter** and **matplotlib**. matplotlib is installed with
+pyMcMaille. tkinter ships with most Python builds; on Debian/Ubuntu install it
+with `sudo apt install python3-tk`.
 
 ## Command line options
 
@@ -167,7 +209,8 @@ For an input `NAME.dat`:
 |---|---|
 | `-t N`, `--threads N` | number of threads (default: all cores) |
 | `--seed S` | random seed, for reproducible runs with a given number of threads |
-| `--top N` | number of best cells written as CIF files (default 3) |
+| `--top N` | number of best cells detailed in the report (default 3) |
+| `--no-gui` | do not open the results window at the end |
 | `--time-limit SEC` | stop the searches after SEC seconds and write the results |
 | `--nsol-stop N` | stop a run when the same cell has been found more than N times (McMaille behaviour; default 5; `0` = never stop early) |
 | `--refine {lsq,mc}` | refinement of promising cells: `lsq` = least squares (default, fast); `mc` = the original Monte Carlo refinement |
@@ -271,7 +314,7 @@ mcmaille test
   therefore still runs after a hexagonal hit. Manual modes keep the original
   rule (stop everything).
 - **Output files**: the `.imp`, `.mcm` and `.prf` files are replaced by the
-  report, the CIF files and the CSV table.
+  report, the CSV table and the results window.
 - **Stopping**: the `K` key is replaced by Ctrl-C.
 - **Stored cells**: the limit is raised from 10 000 to 50 000.
 - **Random numbers**: they differ from the FORTRAN program, so individual

@@ -101,11 +101,59 @@ def _synthetic(tmp_path, cell, cen, lam=1.54056, n=20):
 def test_blackbox_finds_cell(tmp_path, cell, cen, system):
     path = _synthetic(tmp_path, cell, cen)
     env = dict(os.environ, PYTHONPATH=ROOT)
-    subprocess.run([sys.executable, '-m', 'mcmaille', str(path), '-q', '--seed', '3'],
+    subprocess.run([sys.executable, '-m', 'mcmaille', str(path), '-q', '--seed', '3',
+                    '--no-gui'],
                    check=True, env=env, timeout=600)
     import csv
     rows = list(csv.DictReader(open(tmp_path / 'synt_cells.csv')))
     top = rows[0]
     assert top['system'] == system and top['lattice'] == cen
     assert float(top['a']) == pytest.approx(cell[0], rel=1e-3)
-    assert (tmp_path / 'synt_best1.cif').exists()
+    assert (tmp_path / 'synt_report.txt').exists()
+    assert not list(tmp_path.glob('*.cif'))
+
+
+def test_write_input_roundtrip(tmp_path):
+    inp = inputfile.read_input(os.path.join(ROOT, 'examples', 'example_of_input.dat'))
+    keep = [j for j in range(len(inp.raw_pos)) if j not in (2, 3)]
+    out = tmp_path / 'new.dat'
+    inputfile.write_input(str(out), inp, include=keep)
+    again = inputfile.read_input(str(out))
+    assert again.systems == inp.systems
+    assert again.limits == inp.limits
+    assert len(again.tth) == len(keep)
+    assert again.tth[2] == pytest.approx(inp.tth[4])
+
+
+def test_results_window(tmp_path):
+    from mcmaille import gui
+    ok, why = gui.available()
+    if not ok:
+        pytest.skip(why)
+    from mcmaille import search as S
+    from mcmaille.cli import run_job
+    inp = inputfile.read_input(os.path.join(ROOT, 'examples', 'example_of_input.dat'))
+    res = run_job(inp, S.Options(seed=1, quiet=True))
+    w = gui.ResultsWindow(res, str(tmp_path / 'ex'))
+    try:
+        w.root.update()
+        assert len(w.cells) >= 1
+        # peak <-> reflection linking
+        w.tree.selection_set('4')
+        w.root.update()
+        k = int(w.assign[4])
+        assert k >= 0 and w.peak_of_line[k] == 4
+        # exclusion and rerun input
+        w._toggle(2)
+        new, inc = w._build_input()
+        assert 2 not in inc and len(new.tth) == len(inp.raw_pos) - 1
+        # editing the cell changes the reflections
+        before = w.lines_tt.copy()
+        e = w.cell_entries['beta']
+        e.delete(0, 'end')
+        e.insert(0, '113.0')
+        w._apply_cell()
+        assert w.edited and not (len(before) == len(w.lines_tt)
+                                 and abs(before - w.lines_tt).max() < 1e-6)
+    finally:
+        w.root.destroy()

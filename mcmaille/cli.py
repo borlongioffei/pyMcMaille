@@ -6,9 +6,11 @@
 # Licensed under the GNU GPL v3 or later; see the LICENSE file.
 """Command line interface:  ``mcmaille name``  (reads name.dat)."""
 import argparse
+from dataclasses import dataclass
 import os
 import sys
 import time
+from typing import List, Optional
 
 import numpy as np
 
@@ -31,8 +33,9 @@ def parse_args(argv=None):
     p = argparse.ArgumentParser(
         prog='mcmaille',
         description='Index a powder diffraction pattern (McMaille .dat input).',
-        epilog='Outputs: NAME_report.txt, NAME_best1..3.cif, NAME_cells.csv, '
-               'NAME.ckm (and NAME-new.dat in black box mode).')
+        epilog='Outputs: NAME_report.txt, NAME_cells.csv, NAME.ckm (and '
+               'NAME-new.dat in black box mode).  At the end a window shows '
+               'the pattern and the cells found (use --no-gui to skip it).')
     p.add_argument('name', nargs='?', help='input file (NAME or NAME.dat)')
     p.add_argument('-o', '--outdir', help='output directory (default: next to the input)')
     p.add_argument('-t', '--threads', type=int, default=0,
@@ -59,11 +62,13 @@ def parse_args(argv=None):
                    help='stop a run when the same cell was found more than N '
                         'times (McMaille behaviour, default 5; 0 = never)')
     p.add_argument('--top', type=int, default=3,
-                   help='number of best cells written as CIF files (default 3)')
+                   help='number of best cells detailed in the report (default 3)')
     p.add_argument('--no-zero', action='store_true',
                    help='do not refine a zero shift in the final refinement')
     p.add_argument('--time-limit', type=float, default=0.0,
                    help='stop the searches after this many seconds and report')
+    p.add_argument('--no-gui', action='store_true',
+                   help='do not open the results window at the end')
     p.add_argument('-q', '--quiet', action='store_true', help='less screen output')
     p.add_argument('-V', '--version', action='version', version='%(prog)s ' + __version__)
     return p.parse_args(argv)
@@ -107,6 +112,76 @@ def two_phase_pairs(prob, ranked):
     return pairs
 
 
+@dataclass
+class JobResult:
+    inp: inputfile.McMailleInput
+    opts: S.Options
+    prob: S.Problem
+    store: S.SolutionStore
+    searcher: S.Searcher
+    ranked: list
+    best: list
+    elapsed: float
+    files: List[str]
+
+
+def run_job(inp, opts, refine_zero=True, top=3, on_message=None,
+            searcher_box: Optional[list] = None):
+    """Search + analysis for one input.  `searcher_box`, if given, receives
+    the Searcher before the search starts (so that it can be stopped)."""
+    t0 = time.time()
+    prob = S.Problem(inp)
+    store = S.SolutionStore(prob)
+    store.characterizer = lambda sysid, p: A.characterize(prob, sysid, p)
+    stages = S.build_plan(inp, prob)
+    searcher = S.Searcher(inp, prob, store, opts, [], on_message=on_message)
+    if searcher_box is not None:
+        searcher_box.append(searcher)
+    if stages:
+        searcher.run(stages)
+    if on_message:
+        on_message('progress', 'analysing %d cell proposal(s)...' % len(store.solutions))
+    ranked = A.analyse_all(prob, store, refine_zero=refine_zero)
+    best = A.select_distinct(ranked, max(1, top))
+    return JobResult(inp, opts, prob, store, searcher, ranked, best,
+                     time.time() - t0, [])
+
+
+def write_outputs(res, stem):
+    inp, prob = res.inp, res.prob
+    two = two_phase_pairs(prob, res.ranked) if inp.rmax > 0.5 else None
+    report = stem + '_report.txt'
+    O.write_report(report, inp, prob, res.opts, res.searcher.reports, res.ranked,
+                   res.best, res.elapsed, res.searcher.log,
+                   res.searcher.interrupted, res.store, two)
+    O.write_csv(stem + '_cells.csv', res.ranked)
+    O.write_ckm(stem + '.ckm', res.ranked)
+    res.files = [report, stem + '_cells.csv', stem + '.ckm']
+    if inp.blackbox:
+        O.write_new_dat(stem + '-new.dat', inp, prob)
+        res.files.append(stem + '-new.dat')
+    return res.files
+
+
+def print_summary(res):
+    print()
+    if res.ranked:
+        print(' Best cells:')
+        print('   #  system        L        a         b         c      alpha    beta   gamma'
+              '        V     Rp    Ind    M(N)  Score')
+        for i, s in enumerate(res.ranked[:5], start=1):
+            a = s.analysis
+            print('  %2d  %-12s  %s  %9.4f %9.4f %9.4f %7.3f %7.3f %7.3f %9.2f %6.3f %2d/%-2d %7.1f %6.1f'
+                  % (i, O.SYS_NAMES[s.sysid], s.centring, *a['cell'], a['volume'],
+                     a['rp_best'], a['n_indexed'], a['n_peaks'], a['m20'], a['score']))
+    else:
+        print(' No cell found - see the report for suggestions.')
+    print()
+    for fn in res.files:
+        print(' Output : %s' % fn)
+    print(' Total time: %.1f s' % res.elapsed)
+
+
 def main(argv=None):
     args = parse_args(argv)
     path = _resolve_input(args.name)
@@ -133,67 +208,33 @@ def main(argv=None):
                      hkl_dir=args.hkl_dir, nsol_stop=args.nsol_stop,
                      time_limit=args.time_limit, quiet=args.quiet,
                      refine_margin=args.refine_margin)
-    prob = S.Problem(inp)
-    store = S.SolutionStore(prob)
-    store.characterizer = lambda sysid, p: A.characterize(prob, sysid, p)
-    log = []
     if not args.quiet:
+        d0 = inp.wavelength / (2 * np.sin(np.radians(inp.tth[0] / 2)))
         print(' Data file : %s   (%d peaks, wavelength %.5f A)'
-              % (path, prob.n, inp.wavelength))
+              % (path, len(inp.tth), inp.wavelength))
         print(' dmax = %.4f A   -  be sure that the parameter limits allow all '
-              'possibilities.' % prob.d[0])
-        if prob.d[0] + 0.04 > 30:
+              'possibilities.' % d0)
+        if d0 + 0.04 > 30:
             print(' WARNING: dmax > 30 A. Divide the wavelength by 10, and multiply '
                   'the cell parameters by 10.')
         for w in inp.warnings:
             print(' WARNING: %s' % w)
         print(' Press Ctrl-C at any time to stop and save the results.')
-    if K.HAVE_NUMBA and not args.quiet:
-        print(' Compiling kernels (first run only, cached afterwards)...', flush=True)
-    t0 = time.time()
-    stages = S.build_plan(inp, prob)
-    if not stages:
+        if K.HAVE_NUMBA:
+            print(' Compiling kernels (first run only, cached afterwards)...', flush=True)
+    if not inp.systems:
         sys.exit('Nothing to do: no crystal system selected.')
-    searcher = S.Searcher(inp, prob, store, opts, log)
-    searcher.run(stages)
-
+    res = run_job(inp, opts, refine_zero=not args.no_zero, top=args.top)
+    write_outputs(res, stem)
     if not args.quiet:
-        print('\n Analysing %d cell proposal(s)...' % len(store.solutions), flush=True)
-    ranked = A.analyse_all(prob, store, refine_zero=not args.no_zero)
-    cif_files = []
-    best = A.select_distinct(ranked, max(0, args.top))
-    for rank, sol in enumerate(best, start=1):
-        fn = '%s_best%d.cif' % (stem, rank)
-        O.write_cif(fn, base, rank, inp, prob, sol, opts)
-        cif_files.append(fn)
-    two = two_phase_pairs(prob, ranked) if inp.rmax > 0.5 else None
-    elapsed = time.time() - t0
-    report = stem + '_report.txt'
-    O.write_report(report, inp, prob, opts, searcher.reports, ranked, best,
-                   cif_files, elapsed, log, searcher.interrupted, store, two)
-    O.write_csv(stem + '_cells.csv', ranked)
-    O.write_ckm(stem + '.ckm', ranked)
-    if inp.blackbox:
-        O.write_new_dat(stem + '-new.dat', inp, prob)
-
-    if not args.quiet:
-        print()
-        if ranked:
-            print(' Best cells:')
-            print('   #  system        L        a         b         c      alpha    beta   gamma'
-                  '        V     Rp    Ind    M(N)  Score')
-            for i, s in enumerate(ranked[:5], start=1):
-                a = s.analysis
-                print('  %2d  %-12s  %s  %9.4f %9.4f %9.4f %7.3f %7.3f %7.3f %9.2f %6.3f %2d/%-2d %7.1f %6.1f'
-                      % (i, O.SYS_NAMES[s.sysid], s.centring, *a['cell'], a['volume'],
-                         a['rp_best'], a['n_indexed'], a['n_peaks'], a['m20'], a['score']))
-        else:
-            print(' No cell found - see the report for suggestions.')
-        print()
-        print(' Report : %s' % report)
-        for fn in cif_files:
-            print(' CIF    : %s' % fn)
-        print(' Total time: %.1f s' % elapsed)
+        print_summary(res)
+    if not args.no_gui:
+        from . import gui
+        ok, why = gui.available()
+        if ok:
+            gui.show(res, stem, refine_zero=not args.no_zero, top=args.top)
+        elif not args.quiet:
+            print(' (results window not shown: %s)' % why)
     return 0
 
 
