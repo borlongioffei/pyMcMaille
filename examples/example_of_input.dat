@@ -1,0 +1,36 @@
+1.85
+! la pressione è qui sopra - roba per fare l'equazione di stato                                
+! Wavelength, zeropoint, Ngrid:1=grid search 0=montecarlo
+0.49499  0.0000 0
+! Codes for symmetry
+ 0 0 0 0 1 0
+! W, Nind
+0.1  3
+!Pmin, Pmax, Vmin, Vmax, Rmin, Rmax, Rmaxref
+ -2. 50. 600. 1010. 0.0075 0.2 0.35
+! a_min a_max b_min b_max c_min c_max alpha_min alpha_max beta_min beta_max gamma_min gamma_max
+ 13.0 15.5 4.8 5.8 10.5 12.5 90. 90. 112.0 113.5 90. 90. 
+! Spar Sang
+!0.01 0.025
+! Ntests, Nruns
+90000000 1
+!  2-theta   Intensity
+2.11764	2.35131
+4.24	14.5105
+4.46317	3.77864
+5.21966	5.67389
+5.29221	3.53766
+5.379858657244	5.23033
+5.58788	3.49892
+5.81643	29.8763
+6.40303	5.80736
+6.55835	45.0294
+6.68559	28.6098
+7.11096	11.9215
+7.38901	7.64684
+7.46148	10.6363
+7.7636	12.8911
+7.83311	24.3265
+7.94865	24.6272
+8.11182	27.45689655172
+8.21588	11.9648

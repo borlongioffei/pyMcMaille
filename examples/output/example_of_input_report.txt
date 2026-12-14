@@ -1,0 +1,182 @@
+====================================================================================================
+ McMaille-Py 4.1.0  --  powder pattern indexing by Monte Carlo and grid search
+ Python port of McMaille 4.00 by A. Le Bail (2002-2006)   |   GNU GPL v3 or later
+====================================================================================================
+ Input file   : /home/claude/mcmaille-py/examples/example_of_input.dat
+ Title        : 1.85
+ Date         : 2026-12-14 14:55:21        total time 0.4 s
+ Wavelength   : 0.49499 A        zero point added to the data : 0.0000 deg
+ Mode         : Monte Carlo (Ngrid 0)
+ Column width : W = 0.1000 deg      max. unindexed peaks Nind = 3
+ Rp limits    : Rmin 0.0075 (stop)   Rmax 0.200 (keep)   Rmaxref 0.350
+ Engine       : numba, 2 thread(s), refinement "lsq", reflection lists "box", seed 1
+
+----------------------------------------------------------------------------------------------------
+ RESULT AT A GLANCE
+----------------------------------------------------------------------------------------------------
+  1. monoclinic   P  a=14.473(16) b=5.501(6) c=11.604(13)  al=90 be=112.34(4) ga=90  V=854(2)
+     17/19 peaks indexed, M(17)=17.4, F(17)=117.6, Score=30.2   -> example_of_input_best1.cif
+  2. monoclinic   P  a=14.450(17) b=5.490(6) c=11.598(13)  al=90 be=112.42(5) ga=90  V=851(3)
+     17/19 peaks indexed, M(17)=16.4, F(17)=110.9, Score=27.8   -> example_of_input_best2.cif
+  3. monoclinic   P  a=14.42(3) b=5.501(9) c=11.561(17)  al=90 be=112.13(6) ga=90  V=850(4)
+     17/19 peaks indexed, M(17)=13.3, F(17)=90.7, Score=22.5   -> example_of_input_best3.cif
+
+ OBSERVED PEAKS (19)
+    #    2theta      d(A)      I(rel)    W
+    1    2.1176   13.3934      5.22   0.100
+    2    4.2400    6.6904     32.22   0.100
+    3    4.4632    6.3560      8.39   0.100
+    4    5.2197    5.4353     12.60   0.100
+    5    5.2922    5.3609      7.86   0.100
+    6    5.3799    5.2736     11.62   0.100
+    7    5.5879    5.0774      7.77   0.100
+    8    5.8164    4.8781     66.35   0.100
+    9    6.4030    4.4316     12.90   0.100
+   10    6.5583    4.3267    100.00   0.100
+   11    6.6856    4.2445     63.54   0.100
+   12    7.1110    3.9909     26.47   0.100
+   13    7.3890    3.8409     16.98   0.100
+   14    7.4615    3.8037     23.62   0.100
+   15    7.7636    3.6558     28.63   0.100
+   16    7.8331    3.6235     54.02   0.100
+   17    7.9486    3.5709     54.69   0.100
+   18    8.1118    3.4992     60.98   0.100
+   19    8.2159    3.4549     26.57   0.100
+
+----------------------------------------------------------------------------------------------------
+ SEARCH SUMMARY
+----------------------------------------------------------------------------------------------------
+  search                              runs     trials  refined   time(s)    hkl  best Rp  remark
+  monoclinic MC                          1      16000     4398       0.3     42   0.0945  same cell found more than 5 times
+  distinct cell proposals kept: 7
+
+====================================================================================================
+ BEST SOLUTION  (rank 1)   ->  example_of_input_best1.cif
+====================================================================================================
+  crystal system : monoclinic    lattice : P      holohedral space group : P 1 2/m 1 (No. 10)
+  a = 14.473(16)     b = 5.501(6)       c = 11.604(13)     A
+  alpha = 90         beta = 112.34(4)  gamma = 90         deg     V = 854(2) A^3
+  zero shift (refined, added to 2theta) : -0.003(6) deg
+  indexed peaks : 17 / 19  (tolerance W/6)   17 / 19 with the full column width
+  M(17) = 17.4    F(17) = 117.6 (0.0041, 35)    Rp = 0.0945    Score = 30.23    found 326 time(s)
+  rms 2theta residual : 0.0060 deg     found by: monoclinic MC
+
+     #   h   k   l    2th(obs)  2th(calc)    delta     d(obs)    d(calc)   I(rel)  note
+     1   1   0   0     2.1147     2.1187   -0.0040    13.4123    13.3867      5.2  
+     2   2   0   0     4.2370     4.2381   -0.0011     6.6951     6.6934     32.2  
+     3   2   0   0     4.4602     4.2381    0.2221     6.3603     6.6934      8.4  NOT INDEXED (nearest line shown)
+     4   0   1   0     5.2167     5.1577    0.0589     5.4384     5.5006     12.6  NOT INDEXED (nearest line shown)
+     5   0   0   2     5.2892     5.2869    0.0023     5.3639     5.3663      7.9  
+     6   2   0  -2     5.3769     5.3740    0.0029     5.2765     5.2793     11.6  
+     7   1   1   0     5.5849     5.5765    0.0084     5.0801     5.0878      7.8  
+     8   1   1  -1     5.8134     5.8162   -0.0027     4.8806     4.8783     66.3  
+     9   1   0   2     6.4000     6.4012   -0.0012     4.4337     4.4329     12.9  
+    10   2   1  -1     6.5554     6.5616   -0.0062     4.3287     4.3246    100.0  also (3 0 -2)
+    11   2   1   0     6.6826     6.6774    0.0052     4.2464     4.2497     63.5  
+    12   1   1  -2     7.1080     7.1103   -0.0023     3.9926     3.9913     26.5  
+    13   0   1   2     7.3860     7.3886   -0.0026     3.8425     3.8411     17.0  also (1 0 -3)
+    14   2   1  -2     7.4585     7.4513    0.0072     3.8052     3.8089     23.6  
+    15   3   0   1     7.7606     7.7614   -0.0008     3.6573     3.6569     28.6  also (2 1 1)
+    16   3   1  -1     7.8301     7.8287    0.0014     3.6248     3.6255     54.0  
+    17   2   0   2     7.9457     7.9380    0.0077     3.5722     3.5757     54.7  also (0 0 3)
+    18   4   0  -2     8.1088     8.1119   -0.0031     3.5004     3.4991     61.0  
+    19   1   1   2     8.2129     8.2239   -0.0110     3.4562     3.4515     26.6  
+
+====================================================================================================
+ SOLUTION 2  (rank 2)   ->  example_of_input_best2.cif
+====================================================================================================
+  crystal system : monoclinic    lattice : P      holohedral space group : P 1 2/m 1 (No. 10)
+  a = 14.450(17)     b = 5.490(6)       c = 11.598(13)     A
+  alpha = 90         beta = 112.42(5)  gamma = 90         deg     V = 851(3) A^3
+  zero shift (refined, added to 2theta) : 0.005(7) deg
+  indexed peaks : 17 / 19  (tolerance W/6)   17 / 19 with the full column width
+  M(17) = 16.4    F(17) = 110.9 (0.0044, 35)    Rp = 0.1030    Score = 27.75    found 17 time(s)
+  rms 2theta residual : 0.0064 deg     found by: monoclinic MC
+
+     #   h   k   l    2th(obs)  2th(calc)    delta     d(obs)    d(calc)   I(rel)  note
+     1   1   0   0     2.1225     2.1232   -0.0007    13.3627    13.3581      5.2  
+     2   2   0   0     4.2449     4.2472   -0.0024     6.6827     6.6790     32.2  
+     3   2   0   0     4.4680     4.2472    0.2208     6.3491     6.6790      8.4  NOT INDEXED (nearest line shown)
+     4   0   1   0     5.2245     5.1677    0.0569     5.4303     5.4900     12.6  NOT INDEXED (nearest line shown)
+     5   0   0   2     5.2971     5.2926    0.0044     5.3560     5.3605      7.9  
+     6   2   0  -2     5.3847     5.3765    0.0082     5.2688     5.2769     11.6  
+     7   1   1   0     5.5927     5.5874    0.0053     5.0730     5.0779      7.8  
+     8   1   1  -1     5.8213     5.8256   -0.0043     4.8740     4.8704     66.3  also (0 1 1)
+     9   1   0   2     6.4079     6.4118   -0.0039     4.4282     4.4255     12.9  
+    10   2   1  -1     6.5632     6.5722   -0.0090     4.3235     4.3176    100.0  also (3 0 -2)
+    11   2   1   0     6.6905     6.6909   -0.0004     4.2414     4.2411     63.5  
+    12   1   1  -2     7.1158     7.1192   -0.0034     3.9882     3.9863     26.5  
+    13   1   0  -3     7.3939     7.3968   -0.0029     3.8384     3.8369     17.0  also (0 1 2)
+    14   2   1  -2     7.4663     7.4599    0.0064     3.8012     3.8044     23.6  
+    15   2   1   1     7.7685     7.7702   -0.0018     3.6536     3.6527     28.6  also (3 0 1)
+    16   3   1  -1     7.8380     7.8420   -0.0040     3.6212     3.6194     54.0  
+    17   2   0   2     7.9535     7.9537   -0.0002     3.5687     3.5686     54.7  also (0 0 3)
+    18   4   0  -2     8.1167     8.1210   -0.0043     3.4971     3.4952     61.0  
+    19   3   1   0     8.2207     8.2080    0.0128     3.4529     3.4582     26.6  
+
+====================================================================================================
+ SOLUTION 3  (rank 3)   ->  example_of_input_best3.cif
+====================================================================================================
+  crystal system : monoclinic    lattice : P      holohedral space group : P 1 2/m 1 (No. 10)
+  a = 14.42(3)       b = 5.501(9)       c = 11.561(17)     A
+  alpha = 90         beta = 112.13(6)  gamma = 90         deg     V = 850(4) A^3
+  zero shift (refined, added to 2theta) : 0.006(9) deg
+  indexed peaks : 17 / 19  (tolerance W/6)   17 / 19 with the full column width
+  M(17) = 13.3    F(17) = 90.7 (0.0054, 35)    Rp = 0.1272    Score = 22.47    found 34 time(s)
+  rms 2theta residual : 0.0089 deg     found by: monoclinic MC
+
+     #   h   k   l    2th(obs)  2th(calc)    delta     d(obs)    d(calc)   I(rel)  note
+     1   1   0   0     2.1236     2.1228    0.0008    13.3557    13.3606      5.2  
+     2   2   0   0     4.2460     4.2464   -0.0004     6.6810     6.6803     32.2  
+     3   2   0   0     4.4692     4.2464    0.2227     6.3475     6.6803      8.4  NOT INDEXED (nearest line shown)
+     4   0   1   0     5.2256     5.1576    0.0680     5.4291     5.5007     12.6  NOT INDEXED (nearest line shown)
+     5   0   0   2     5.2982     5.2981    0.0001     5.3548     5.3550      7.9  
+     6   2   0  -2     5.3858     5.3997   -0.0138     5.2678     5.2543     11.6  
+     7   1   1   0     5.5939     5.5780    0.0159     5.0720     5.0864      7.8  
+     8   1   1  -1     5.8224     5.8220    0.0004     4.8731     4.8734     66.3  
+     9   1   0   2     6.4090     6.4084    0.0006     4.4275     4.4279     12.9  
+    10   2   1  -1     6.5643     6.5725   -0.0082     4.3228     4.3174    100.0  also (3 0 -2)
+    11   2   1   0     6.6916     6.6827    0.0089     4.2407     4.2464     63.5  
+    12   1   1  -2     7.1169     7.1228   -0.0059     3.9875     3.9842     26.5  
+    13   0   1   2     7.3950     7.3965   -0.0015     3.8378     3.8370     17.0  
+    14   2   1  -2     7.4675     7.4698   -0.0023     3.8006     3.7994     23.6  also (2 0 -3)
+    15   3   0   1     7.7696     7.7693    0.0003     3.6530     3.6532     28.6  also (2 1 1)
+    16   3   1  -1     7.8391     7.8448   -0.0058     3.6207     3.6180     54.0  
+    17   0   0   3     7.9546     7.9506    0.0040     3.5682     3.5700     54.7  also (2 0 2)
+    18   3   0  -3     8.1178     8.1033    0.0145     3.4966     3.5028     61.0  
+    19   1   1   2     8.2219     8.2295   -0.0076     3.4524     3.4492     26.6  
+
+====================================================================================================
+ RANKED LIST OF CELL PROPOSALS (best 4 of 4)
+ Lattices are sorted by their best Score.  Equivalent descriptions -- the same lattice
+ in another crystal system, or another lattice predicting the same line positions --
+ follow the preferred one (highest symmetry, then smallest volume, among those that
+ fit as well) and are marked "equivalent to #k".
+====================================================================================================
+  # system       L      a         b         c        alpha    beta    gamma       V       Rp   Ind   M(N)    F(N)   Score Nsol  note
+  1 monoclinic   P   14.4733    5.5006   11.6037   90.000  112.343   90.000    854.43  0.095 17/19   17.4   117.6   30.23  326  CIF 1
+  2 monoclinic   P   14.4504    5.4900   11.5976   90.000  112.421   90.000    850.52  0.103 17/19   16.4   110.9   27.75   17  CIF 2
+  3 monoclinic   P   14.4228    5.5007   11.5614   90.000  112.127   90.000    849.67  0.127 17/19   13.3    90.7   22.47   34  CIF 3
+  4 monoclinic   P   14.3428    5.4878   11.5335   90.000  112.197   90.000    840.53  0.163 15/19   16.9    88.7   17.50    1  
+
+  Rp    : McMaille profile factor with the full column width W, on all peaks (best of
+          the Monte Carlo refinement and of the final least squares)
+  Ind   : peaks indexed within W/6;  M(N), F(N): de Wolff and Smith-Snyder figures of
+          merit on the first N<=20 indexed lines (distinct lines, lattice absences)
+  Score : 100/(Rp*N20) x symmetry factor (6 cubic/rhombohedral, 4 hexagonal/tetragonal,
+          2 orthorhombic, 1 mono/triclinic), N20 = distinct lines of the lattice (with
+          its centring absences) up to the 20th indexed peak.  It is McMaille's McM20
+          with exact lattice absences; the original McM20 is given in the CSV file.
+
+----------------------------------------------------------------------------------------------------
+ BEST CELL OF EACH CRYSTAL SYSTEM
+----------------------------------------------------------------------------------------------------
+  monoclinic   P  a= 14.4733 b=  5.5006 c= 11.6037  al= 90.000 be=112.343 ga= 90.000  V=   854.43  Rp=0.095  M=17.4  Score=30.23
+
+====================================================================================================
+ SUGGESTED CELL: monoclinic P, a=14.4733 b=5.5006 c=11.6037 alpha=90.000 beta=112.343 gamma=90.000, V=854.43
+ As recommended for McMaille, check the highest-symmetry / smallest-volume cells with
+ a high figure of merit that index all lines, then confirm by whole-pattern fitting
+ (Le Bail or Pawley).  The CIF files contain the refined cells, the lattice, the
+ holohedral space group (all lattice reflections allowed) and the indexed peaks.
+====================================================================================================

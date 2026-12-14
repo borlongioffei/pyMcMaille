@@ -1,0 +1,2 @@
+[console_scripts]
+mcmaille = mcmaille.cli:main

@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mcmaille"
+version = "4.1.0"
+description = "Powder diffraction pattern indexing by Monte Carlo and grid search (Python port of McMaille 4.00 by A. Le Bail)"
+readme = "README.md"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+requires-python = ">=3.9"
+authors = [
+  { name = "Armel Le Bail", email = "alb@cristal.org" },
+  { name = "McMaille-Py contributors" },
+]
+keywords = ["powder diffraction", "indexing", "crystallography", "unit cell", "Monte Carlo"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Operating System :: OS Independent",
+  "Topic :: Scientific/Engineering :: Chemistry",
+  "Topic :: Scientific/Engineering :: Physics",
+]
+dependencies = [
+  "numpy>=1.22",
+  "numba>=0.57",
+]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.scripts]
+mcmaille = "mcmaille.cli:main"
+
+[tool.setuptools]
+packages = ["mcmaille"]
+
+[tool.setuptools.package-data]
+mcmaille = ["data/*.hkl"]

@@ -1,0 +1,111 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# McMaille-Py tests -- run with:  python -m pytest tests
+import math
+import os
+import subprocess
+import sys
+
+import numpy as np
+import pytest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, ROOT)
+
+from mcmaille import crystal as C           # noqa: E402
+from mcmaille import inputfile, search as S  # noqa: E402
+from mcmaille import kernels as K           # noqa: E402
+
+EXAMPLE = os.path.join(ROOT, 'examples', 'example_of_input.dat')
+
+
+def test_parse_example():
+    inp = inputfile.read_input(EXAMPLE)
+    assert inp.title == '1.85'
+    assert inp.wavelength == pytest.approx(0.49499)
+    assert inp.ngrid == 0
+    assert inp.nsys == [0, 0, 0, 0, 1, 0]
+    assert inp.w == pytest.approx(0.1) and inp.nind == 3
+    assert inp.limits[8:10] == [112.0, 113.5]
+    assert inp.ntests == 90000000 and inp.nruns == 1
+    assert len(inp.tth) == 19
+
+
+def test_metric_roundtrip():
+    for sysid, p in [(K.CUBIC, [8.1]), (K.HEXAGONAL, [6.3, 9.8]),
+                     (K.TETRAGONAL, [5.6, 12.3]), (K.ORTHORHOMBIC, [11.0, 3.4, 10.0]),
+                     (K.MONOCLINIC, [10.4, 18.8, 6.8, 106.5]),
+                     (K.TRICLINIC, [7.6, 5.5, 5.1, 89.8, 75.0, 62.4])]:
+        cell = C.params_to_cell(sysid, p)
+        gc = C.cell_to_gc(sysid, cell)
+        back = C.gc_to_cell(sysid, gc)
+        assert np.allclose(back, cell, atol=1e-9)
+
+
+def _reference_rp(prob, sysid, cell, hkl):
+    """Direct transcription of FORTRAN CALCUL1 (2theta space)."""
+    g6 = C.cell_to_g6(cell)
+    q = C.full_design(hkl) @ g6
+    th = C.two_theta(q[q <= prob.qcut], prob.lam)
+    used = np.zeros(len(th), bool)
+    s = sind = 0.0
+    n = 0
+    for j in range(prob.n):
+        demax, best = prob.w2[j], -1
+        for k in range(len(th)):
+            if not used[k] and prob.tto[j] - prob.w2[j] <= th[k] <= prob.tto[j] + prob.w2[j]:
+                d = abs(th[k] - prob.tto[j])
+                if d <= demax:
+                    demax, best = d, k
+        if best >= 0:
+            used[best] = True
+            n += 1
+            s += prob.iobs[j] * (1 - demax / prob.w2[j])
+            sind += prob.iobs[j]
+    return 1 - s / prob.iobs.sum(), 1 - s / sind, n
+
+
+def test_kernel_matches_fortran_cost_function():
+    inp = inputfile.read_input(EXAMPLE)
+    prob = S.Problem(inp)
+    sysid = K.MONOCLINIC
+    hkl = C.file_hkl_list(sysid, prob.n)
+    X = C.design_matrix(sysid, hkl)
+    cell = np.array([14.4615, 5.4982, 11.6183, 90, 112.473, 90])
+    gc = C.cell_to_gc(sysid, cell)
+    assign = np.empty(prob.n, np.int64)
+    st, rp, rp2, ni = K.evaluate_once(gc, X, len(hkl), *prob.kernel_args()[:12],
+                                      1.0, assign)
+    rrp, rrp2, rni = _reference_rp(prob, sysid, cell, hkl)
+    assert st == 0 and ni == rni == 17
+    assert rp == pytest.approx(rrp, abs=1e-12)
+    assert rp2 == pytest.approx(rrp2, abs=1e-12)
+
+
+def _synthetic(tmp_path, cell, cen, lam=1.54056, n=20):
+    q, hkl = C.complete_lines(K.TRICLINIC, np.array(cell, float), 1.0, cen)
+    tt = C.two_theta(q, lam)
+    tt = np.unique(np.round(tt[np.isfinite(tt)], 4))[:n]
+    path = tmp_path / 'synt.dat'
+    with open(path, 'w') as f:
+        f.write('synthetic\n%.5f 0.0 -3\n' % lam)
+        for i, t in enumerate(tt):
+            f.write('%.4f %.1f\n' % (t, 50 + 30 * math.sin(i)))
+    return path
+
+
+@pytest.mark.parametrize('cell,cen,system', [
+    ([8.082] * 3 + [90, 90, 90], 'F', 'cubic'),
+    ([5.614, 5.614, 12.326, 90, 90, 90], 'I', 'tetragonal'),
+])
+def test_blackbox_finds_cell(tmp_path, cell, cen, system):
+    path = _synthetic(tmp_path, cell, cen)
+    env = dict(os.environ, PYTHONPATH=ROOT)
+    subprocess.run([sys.executable, '-m', 'mcmaille', str(path), '-q', '--seed', '3'],
+                   check=True, env=env, timeout=600)
+    import csv
+    rows = list(csv.DictReader(open(tmp_path / 'synt_cells.csv')))
+    top = rows[0]
+    assert top['system'] == system and top['lattice'] == cen
+    assert float(top['a']) == pytest.approx(cell[0], rel=1e-3)
+    assert (tmp_path / 'synt_best1.cif').exists()

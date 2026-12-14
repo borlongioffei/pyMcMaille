@@ -1,0 +1,108 @@
+#\#CIF_1.1
+#==============================================================================
+# Unit cell from powder indexing - McMaille-Py 4.1.0 (rank 3)
+# Input file: example_of_input.dat
+# Indexing gives the lattice only: there are no atomic positions here.
+# The space group is the holohedry of the lattice (no extinction other
+# than the lattice centring), suitable for Le Bail / Pawley fitting.
+#==============================================================================
+
+data_example_of_input_rank3
+
+_audit_creation_date              2026-12-14
+_audit_creation_method            'McMaille-Py 4.1.0, Python port of McMaille 4.00 (A. Le Bail)'
+_computing_cell_refinement        'McMaille-Py: least squares on 2theta, zero shift refined'
+_computing_structure_solution     'McMaille-Py indexing (Monte Carlo / grid search)'
+_chemical_name_common             '1.85'
+
+_diffrn_radiation_wavelength      0.494990
+_cell_measurement_reflns_used     17
+_cell_measurement_theta_min       1.0618
+_cell_measurement_theta_max       4.1109
+
+_space_group_crystal_system       monoclinic
+_space_group_name_H-M_alt         'P 1 2/m 1'
+_space_group_IT_number            10
+_symmetry_cell_setting            monoclinic
+_symmetry_space_group_name_H-M    'P 1 2/m 1'
+_symmetry_Int_Tables_number       10
+
+loop_
+_space_group_symop_id
+_space_group_symop_operation_xyz
+  1  x,y,z
+  2  -x,y,-z
+  3  -x,-y,-z
+  4  x,-y,z
+
+_cell_length_a                    14.42(3)
+_cell_length_b                    5.501(9)
+_cell_length_c                    11.561(17)
+_cell_angle_alpha                 90
+_cell_angle_beta                  112.13(6)
+_cell_angle_gamma                 90
+_cell_volume                      850(4)
+_cell_formula_units_Z             ?
+
+_refine_special_details
+;
+Indexing figures of merit (first 17 indexed lines):
+  M(17) = 13.32 (de Wolff), F(17) = 90.71 (0.0054, 35) (Smith & Snyder)
+  McMaille Rp = 0.1272, Score = 22.47, peaks indexed 17 of 19
+  zero shift added to 2theta = 0.006(9) deg
+  rms 2theta residual = 0.0089 deg; cell found 34 time(s); monoclinic MC
+;
+
+# Observed peak list (2theta corrected by the zero shift)
+loop_
+_pd_peak_id
+_pd_peak_2theta_centroid
+_pd_peak_d_spacing
+_pd_peak_intensity
+_pd_peak_width_2theta
+   1     2.1236   13.35568      2.351  0.1000
+   2     4.2460    6.68098     14.511  0.1000
+   3     4.4692    6.34751      3.779  0.1000
+   4     5.2256    5.42912      5.674  0.1000
+   5     5.2982    5.35483      3.538  0.1000
+   6     5.3858    5.26775      5.230  0.1000
+   7     5.5939    5.07200      3.499  0.1000
+   8     5.8224    4.87307     29.876  0.1000
+   9     6.4090    4.42746      5.807  0.1000
+  10     6.5643    4.32281     45.029  0.1000
+  11     6.6916    4.24070     28.610  0.1000
+  12     7.1169    3.98754     11.921  0.1000
+  13     7.3950    3.83780      7.647  0.1000
+  14     7.4675    3.80061     10.636  0.1000
+  15     7.7696    3.65304     12.891  0.1000
+  16     7.8391    3.62069     24.326  0.1000
+  17     7.9546    3.56819     24.627  0.1000
+  18     8.1178    3.49658     27.457  0.1000
+  19     8.2219    3.45240     11.965  0.1000
+
+# Indexed reflections (calculated d spacing and 2theta)
+loop_
+_refln_index_h
+_refln_index_k
+_refln_index_l
+_refln_d_spacing
+_pd_refln_peak_id
+   1    0    0   13.36057    1
+   2    0    0    6.68029    2
+   0    0    2    5.35496    5
+   2    0   -2    5.25427    6
+   1    1    0    5.08643    7
+   1    1   -1    4.87338    8
+   1    0    2    4.42789    9
+   2    1   -1    4.31745   10
+   2    1    0    4.24636   11
+   1    1   -2    3.98424   12
+   0    1    2    3.83700   13
+   2    1   -2    3.79945   14
+   3    0    1    3.65316   15
+   3    1   -1    3.61804   16
+   0    0    3    3.56998   17
+   3    0   -3    3.50285   18
+   1    1    2    3.44921   19
+
+#END of data_example_of_input_rank3
