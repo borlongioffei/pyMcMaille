@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# McMaille-Py -- powder pattern indexing by Monte Carlo and grid search.
+# pyMcMaille (McMaille 5.0) -- powder pattern indexing by Monte Carlo and grid search.
+# Developed by Samuele Fanetti, LENS -- https://github.com/borlongioffei/pyMcMaille
 # Copyright (C) 2002-2006 Armel Le Bail (original FORTRAN McMaille 4.00)
-# Copyright (C) 2026 McMaille-Py contributors (Python port and optimisations)
+# Copyright (C) 2026 Samuele Fanetti, LENS (Python port and optimisations)
 # Licensed under the GNU GPL v3 or later; see the LICENSE file.
 """Reader for McMaille ``.dat`` parameter files (unchanged format).
 
@@ -204,13 +205,26 @@ def read_input(path):
                 vals.append(_fnum(t))
         except ValueError:
             raise InputError('bad peak line: %r' % line.strip())
+        if inp.blackbox and len(toks) >= 6:
+            try:
+                [_fnum(t) for t in toks]
+            except ValueError:
+                pass
+            else:
+                raise InputError('%r looks like a line of the manual modes (symmetry '
+                                 'codes or limits); in black box mode, Ngrid 3, -3 or 4, '
+                                 'the peak list must follow the wavelength line directly'
+                                 % line.strip())
         while len(vals) < ncol:          # continue on the next record
             if rec.eof():
                 raise InputError('incomplete peak line: %r' % line.strip())
             more = [t for t in _SPLIT.split(rec.next_line().split('!')[0].strip()) if t]
             vals.extend(_fnum(t) for t in more[:ncol - len(vals)])
-        if vals[0] >= 180.0:
-            raise InputError('peak position >= 180 degrees: %r' % line.strip())
+        if not 0.0 < vals[0] < 180.0:
+            hint = ('  (in black box mode, Ngrid 3, -3 or 4, the peak list must '
+                    'follow the wavelength line directly)' if inp.blackbox else '')
+            raise InputError('peak position must be > 0 and < 180 degrees: %r%s'
+                             % (line.strip(), hint))
         pos.append(vals[0])
         inten.append(vals[1])
         wid.append(vals[2] if ncol == 3 else inp.w)
@@ -256,7 +270,7 @@ def systems_from_codes(inp):
     """Crystal systems to search, from the McMaille symmetry codes.
 
     The second code may be 1 (hexagonal), 2 (rhombohedral) or, as an
-    extension of McMaille-Py, 3 (both)."""
+    extension of pyMcMaille, 3 (both)."""
     from . import kernels as K
     if inp.blackbox:
         out = [K.CUBIC, K.HEXAGONAL, K.RHOMBOHEDRAL, K.TETRAGONAL,
@@ -304,7 +318,8 @@ def write_input(path, inp, include=None):
         include = range(len(inp.raw_pos))
     include = set(include)
     sysset = set(inp.systems)
-    lines = [inp.title or 'McMaille-Py',
+    from . import CREDIT_LINE
+    lines = ['! written by ' + CREDIT_LINE, inp.title or 'pyMcMaille',
              '! Wavelength, zeropoint, Ngrid']
     if inp.blackbox:
         ng = 4 if inp.blackbox_grid else (-3 if inp.no_triclinic else 3)

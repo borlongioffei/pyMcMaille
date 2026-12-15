@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# McMaille-Py tests -- run with:  python -m pytest tests
+# pyMcMaille (McMaille 5.0) by Samuele Fanetti -- https://github.com/borlongioffei/pyMcMaille
+# Tests -- run with:  python -m pytest tests
 import math
 import os
 import subprocess

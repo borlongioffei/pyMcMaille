@@ -1,6 +1,10 @@
 # pyMcMaille
 
-[![Version 5.0](https://img.shields.io/badge/McMaille-5.0-orange.svg)](#)
+**pyMcMaille (McMaille 5.0)** by **Samuele Fanetti** (LENS – European
+Laboratory for Non-Linear Spectroscopy).
+Official repository: <https://github.com/borlongioffei/pyMcMaille>
+
+[![Version 5.0](https://img.shields.io/badge/McMaille-5.0-orange.svg)](https://github.com/borlongioffei/pyMcMaille)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org)
 [![numba](https://img.shields.io/badge/accelerated%20with-numba-00A3E0.svg)](https://numba.pydata.org)
@@ -9,9 +13,9 @@ pyMcMaille finds the **unit cell of a crystal from the peak positions of its
 powder diffraction pattern** (powder pattern indexing), by Monte Carlo and
 grid search.
 
-pyMcMaille is **McMaille 5.0**: a Python rewrite of
-[McMaille 4.00](https://www.cristal.org/McMaille/McMaille-v4.html), created by **Armel Le Bail**, built
-around a faster algorithm. It reads the **same
+pyMcMaille is **McMaille 5.0**, developed by **Samuele Fanetti**: a Python
+rewrite of [McMaille 4.00](https://www.cristal.org/McMaille/McMaille-v4.html),
+created by **Armel Le Bail**, built around a faster algorithm. It reads the **same
 input files**. It writes a **readable report** and, at the end of the run,
 opens an **interactive window** where you compare the cells found with your
 pattern, change the peaks, the systems and the limits, and run again.
@@ -30,14 +34,18 @@ pattern, change the peaks, the systems and the limits, and run again.
   reflections of each cell found, links every peak to its hkl, and lets you
   edit the setup and rerun without touching the `.dat` file.
 
-> McMaille was created by **Armel Le Bail**.
-> If pyMcMaille is useful in your work, please cite the original paper:
+> **How to cite.** If pyMcMaille is useful in your work, please cite both
+> the software and the original McMaille paper:
 >
-> **A. Le Bail, "Monte Carlo indexing with McMaille", *Powder Diffraction*
-> 19 (2004) 249–254.** A copy is in this repository:
-> [`McMaille.pdf`](McMaille.pdf).
+> - **S. Fanetti, *pyMcMaille (McMaille 5.0)*, https://github.com/borlongioffei/pyMcMaille**
+> - **A. Le Bail, "Monte Carlo indexing with McMaille", *Powder Diffraction*
+>   19 (2004) 249–254.** A copy is in this repository:
+>   [`McMaille.pdf`](McMaille.pdf).
 >
-> Original program and documentation: <https://www.cristal.org/McMaille/McMaille-v4.html>
+> GitHub's *Cite this repository* button (from [`CITATION.cff`](CITATION.cff))
+> gives the software reference in APA and BibTeX. McMaille was created by
+> Armel Le Bail; original program and documentation:
+> <https://www.cristal.org/McMaille/McMaille-v4.html>
 
 ---
 
@@ -774,6 +782,10 @@ pyMcMaille is free software: you can redistribute it and/or modify it under
 the terms of the **GNU General Public License, version 3** or (at your
 option) any later version. See [`LICENSE`](LICENSE).
 
+- **pyMcMaille (McMaille 5.0)**: © 2026 Samuele Fanetti, LENS – European
+  Laboratory for Non-Linear Spectroscopy. Official repository:
+  <https://github.com/borlongioffei/pyMcMaille>. The Python rewrite, the new algorithms, the results window and the
+  uncertainty analysis are his work.
 - **Original program**: McMaille 4.00, © 2002–2006 Armel Le Bail, the
   creator of McMaille. Program, manual and test files:
   <https://www.cristal.org/McMaille/McMaille-v4.html>. It was released under
@@ -803,3 +815,6 @@ diffractometer built in our laboratory, which combines:
   [Xenocs](https://www.xenocs.com/solutions/products/x-ray-components/);
 - a synchrotron-level detector, the
   **[mar345](https://marxperts.com/products/detectors/mar345s.html)**.
+
+The official repository, where new versions and the issue tracker are, is
+<https://github.com/borlongioffei/pyMcMaille>.

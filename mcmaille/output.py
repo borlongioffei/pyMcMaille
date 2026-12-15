@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# McMaille-Py -- powder pattern indexing by Monte Carlo and grid search.
+# pyMcMaille (McMaille 5.0) -- powder pattern indexing by Monte Carlo and grid search.
+# Developed by Samuele Fanetti, LENS -- https://github.com/borlongioffei/pyMcMaille
 # Copyright (C) 2002-2006 Armel Le Bail (original FORTRAN McMaille 4.00)
 # Copyright (C) 2026 Samuele Fanetti, LENS (Python port and optimisations)
 # Licensed under the GNU GPL v3 or later; see the LICENSE file.
 """Output files: readable report, CSV table of all proposals, CHEKCELL .ckm
-list and the black-box -new.dat file."""
+list and the black-box -new.dat file.  The report and the .dat file carry the
+credit line of pyMcMaille; the CSV and .ckm files keep a bare machine format."""
 import csv
 import datetime
 import math
@@ -13,7 +15,8 @@ import os
 
 import numpy as np
 
-from . import __version__
+from . import (AFFILIATION, AUTHOR, CITE_ORIGINAL, CITE_SOFTWARE, CREDIT_LINE,
+               FULL_NAME, ORIGINAL_AUTHOR, ORIGINAL_URL, REPOSITORY)
 from . import crystal as C
 from . import kernels as K
 
@@ -200,12 +203,12 @@ def write_report(path, inp, prob, opts, plan_reports, ranked, best,
     L = []
     w = L.append
     w(LINE)
-    w(' McMaille %s (pyMcMaille)  --  powder pattern indexing by Monte Carlo and grid search'
-      % __version__)
-    w(' Python successor of McMaille 4.00, created by Armel Le Bail (2002-2006)  |  GNU GPL v3+')
-    w(' Original program: https://www.cristal.org/McMaille/McMaille-v4.html')
-    w(' Please cite: A. Le Bail, "Monte Carlo indexing with McMaille",'
-      ' Powder Diffraction 19 (2004) 249-254')
+    w(' %s  --  powder pattern indexing by Monte Carlo and grid search' % FULL_NAME)
+    w(' Developed by %s, %s' % (AUTHOR, AFFILIATION))
+    w(' Official repository : %s      (GNU GPL v3 or later)' % REPOSITORY)
+    w(' Based on McMaille 4.00 by %s : %s' % (ORIGINAL_AUTHOR, ORIGINAL_URL))
+    w(' Please cite : %s' % CITE_SOFTWARE)
+    w('               %s' % CITE_ORIGINAL)
     w(LINE)
     w(' Input file   : %s' % os.path.abspath(inp.path))
     w(' Title        : %s' % inp.title)
@@ -412,8 +415,8 @@ def write_report(path, inp, prob, opts, plan_reports, ranked, best,
     w(' a high figure of merit that index all lines, then confirm by whole-pattern fitting')
     w(' (Le Bail or Pawley), starting from the holohedral space group of the lattice.')
     w(LINE)
-    w(' McMaille: A. Le Bail, Powder Diffraction 19 (2004) 249-254.'
-      '  https://www.cristal.org/McMaille/McMaille-v4.html')
+    w(' Report written by %s, developed by %s - %s' % (FULL_NAME, AUTHOR, REPOSITORY))
+    w(' Based on McMaille 4.00 by %s - %s' % (ORIGINAL_AUTHOR, ORIGINAL_URL))
     w(LINE)
     _write(path, L)
 
@@ -474,7 +477,7 @@ def write_ckm(path, ranked, limit=20):
 
 def write_new_dat(path, inp, prob):
     """Black box mode: control file for a further manual run (cubic)."""
-    L = [inp.title, '! Wavelength, zeropoint, Ngrid',
+    L = ['! written by ' + CREDIT_LINE, inp.title, '! Wavelength, zeropoint, Ngrid',
          '%9.6f  %7.4f 0' % (inp.wavelength, inp.zero),
          '! Codes for symmetry', '1 0 0 0 0 0', '! W, Nind',
          '%5.3f%3d' % (inp.w, inp.nind),

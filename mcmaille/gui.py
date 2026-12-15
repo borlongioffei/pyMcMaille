@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# McMaille-Py -- powder pattern indexing by Monte Carlo and grid search.
+# pyMcMaille (McMaille 5.0) -- powder pattern indexing by Monte Carlo and grid search.
+# Developed by Samuele Fanetti, LENS -- https://github.com/borlongioffei/pyMcMaille
 # Copyright (C) 2002-2006 Armel Le Bail (original FORTRAN McMaille 4.00)
 # Copyright (C) 2026 Samuele Fanetti, LENS (Python port and optimisations)
 # Licensed under the GNU GPL v3 or later; see the LICENSE file.
@@ -27,7 +28,8 @@ import traceback
 
 import numpy as np
 
-from . import __version__
+from . import (__version__, AFFILIATION, AUTHOR, FULL_NAME, ORIGINAL_AUTHOR,
+               ORIGINAL_URL, REPOSITORY)
 from . import analysis as A
 from . import crystal as C
 from . import inputfile
@@ -100,7 +102,8 @@ class ResultsWindow:
         self.included = [i < nused for i in range(n)]
 
         self.root = tk.Tk()
-        self.root.title('McMaille %s  -  %s' % (__version__, os.path.basename(res.inp.path)))
+        self.root.title('pyMcMaille %s  by %s  -  %s' % (__version__, AUTHOR,
+                                                   os.path.basename(res.inp.path)))
         self.root.geometry('1500x930')
         self.root.protocol('WM_DELETE_WINDOW', self._on_close)
 
@@ -1027,33 +1030,36 @@ class ResultsWindow:
         txt.configure(state='disabled')
 
     def _on_about(self):
+        import webbrowser
         tk, ttk = self.tk, self.ttk
         top = tk.Toplevel(self.root)
-        top.title('About McMaille %s' % __version__)
+        top.title('About pyMcMaille %s' % __version__)
         top.resizable(False, False)
         f = ttk.Frame(top, padding=16)
         f.pack(fill=tk.BOTH, expand=True)
-        ttk.Label(f, text='McMaille %s  (pyMcMaille)' % __version__,
-                  font=('TkDefaultFont', 13, 'bold')).pack(anchor='w')
-        ttk.Label(f, text='Powder pattern indexing by Monte Carlo and grid search',
-                  ).pack(anchor='w', pady=(0, 10))
-        ttk.Label(f, justify='left', text=(
-            'Python successor of McMaille 4.00, created by Armel Le Bail\n'
-            '(2002-2006). Original program, manual and test files:')).pack(anchor='w')
-        url = 'https://www.cristal.org/McMaille/McMaille-v4.html'
-        link = ttk.Label(f, text=url, foreground='#1a5fb4', cursor='hand2')
-        link.pack(anchor='w', pady=(0, 10))
 
-        def open_url(event=None):
-            import webbrowser
-            webbrowser.open(url)
-        link.bind('<Button-1>', open_url)
+        def link(text, url):
+            lab = ttk.Label(f, text=text, foreground='#1a5fb4', cursor='hand2')
+            lab.bind('<Button-1>', lambda e: webbrowser.open(url))
+            lab.pack(anchor='w', pady=(0, 10))
+
+        ttk.Label(f, text=FULL_NAME, font=('TkDefaultFont', 13, 'bold')).pack(anchor='w')
+        ttk.Label(f, text='Powder pattern indexing by Monte Carlo and grid search'
+                  ).pack(anchor='w', pady=(0, 10))
+        ttk.Label(f, justify='left', text='Developed by %s\n%s\nOfficial repository:'
+                  % (AUTHOR, AFFILIATION)).pack(anchor='w')
+        link(REPOSITORY, REPOSITORY)
         ttk.Label(f, justify='left', text=(
-            'If McMaille is useful in your work, please cite:\n'
-            'A. Le Bail, "Monte Carlo indexing with McMaille",\n'
-            'Powder Diffraction 19 (2004) 249-254.\n\n'
+            'Based on McMaille 4.00, created by %s (2002-2006).\n'
+            'Original program, manual and test files:' % ORIGINAL_AUTHOR)).pack(anchor='w')
+        link(ORIGINAL_URL, ORIGINAL_URL)
+        ttk.Label(f, justify='left', text=(
+            'If this software is useful in your work, please cite:\n'
+            '  S. Fanetti, %s,\n    %s\n'
+            '  A. Le Bail, "Monte Carlo indexing with McMaille",\n'
+            '    Powder Diffraction 19 (2004) 249-254\n\n'
             'Free software under the GNU General Public License,\n'
-            'version 3 or later.')).pack(anchor='w')
+            'version 3 or later.' % (FULL_NAME, REPOSITORY))).pack(anchor='w')
         ttk.Button(f, text='Close', command=top.destroy).pack(anchor='e', pady=(12, 0))
         top.transient(self.root)
 

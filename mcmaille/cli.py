@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# McMaille-Py -- powder pattern indexing by Monte Carlo and grid search.
+# pyMcMaille (McMaille 5.0) -- powder pattern indexing by Monte Carlo and grid search.
+# Developed by Samuele Fanetti, LENS -- https://github.com/borlongioffei/pyMcMaille
 # Copyright (C) 2002-2006 Armel Le Bail (original FORTRAN McMaille 4.00)
 # Copyright (C) 2026 Samuele Fanetti, LENS (Python port and optimisations)
 # Licensed under the GNU GPL v3 or later; see the LICENSE file.
@@ -14,7 +15,7 @@ from typing import List, Optional
 
 import numpy as np
 
-from . import __version__
+from . import AUTHOR, CITE_SOFTWARE, FULL_NAME, ORIGINAL_URL, REPOSITORY
 from . import analysis as A
 from . import inputfile
 from . import kernels as K
@@ -23,21 +24,40 @@ from . import search as S
 
 BANNER = """\
 ==============================================================================
- McMaille %s (pyMcMaille) - powder pattern indexing, Monte Carlo and grid
- Python successor of McMaille 4.00, created by Armel Le Bail
- (https://www.cristal.org/McMaille/McMaille-v4.html).  GNU GPL v3 or later.
- Please cite: A. Le Bail, "Monte Carlo indexing with McMaille",
-              Powder Diffraction 19 (2004) 249-254.
-==============================================================================""" % __version__
+ %(full)s - powder pattern indexing by Monte Carlo and grid search
+ Developed by %(author)s, LENS - European Laboratory for Non-Linear Spectroscopy
+ %(repo)s          GNU GPL v3 or later
+ Based on McMaille 4.00 by Armel Le Bail
+ (%(orig)s)
+ Please cite: %(cite_sw)s
+              A. Le Bail, Powder Diffraction 19 (2004) 249-254
+==============================================================================""" % dict(
+    full=FULL_NAME, author=AUTHOR, repo=REPOSITORY, orig=ORIGINAL_URL, cite_sw=CITE_SOFTWARE)
+
+
+class _VersionAction(argparse.Action):
+    """--version: print the credit lines unchanged (argparse would re-wrap them)."""
+
+    def __init__(self, option_strings, dest=argparse.SUPPRESS, default=argparse.SUPPRESS,
+                 help=None):
+        super().__init__(option_strings, dest=dest, default=default, nargs=0, help=help)
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        print('%s by %s\n%s\nBased on McMaille 4.00 by Armel Le Bail, %s'
+              % (FULL_NAME, AUTHOR, REPOSITORY, ORIGINAL_URL))
+        parser.exit()
 
 
 def parse_args(argv=None):
     p = argparse.ArgumentParser(
         prog='mcmaille',
-        description='Index a powder diffraction pattern (McMaille .dat input).',
+        description='%s by %s: index a powder diffraction pattern (McMaille '
+                    '.dat input).  %s' % (FULL_NAME, AUTHOR, REPOSITORY),
         epilog='Outputs: NAME_report.txt, NAME_cells.csv, NAME.ckm (and '
                'NAME-new.dat in black box mode).  At the end a window shows '
-               'the pattern and the cells found (use --no-gui to skip it).')
+               'the pattern and the cells found (use --no-gui to skip it).  '
+               'Please cite: %s; A. Le Bail, Powder Diffraction 19 (2004) 249-254.'
+               % CITE_SOFTWARE)
     p.add_argument('name', nargs='?', help='input file (NAME or NAME.dat)')
     p.add_argument('-o', '--outdir', help='output directory (default: next to the input)')
     p.add_argument('-t', '--threads', type=int, default=0,
@@ -75,7 +95,8 @@ def parse_args(argv=None):
     p.add_argument('--no-gui', action='store_true',
                    help='do not open the results window at the end')
     p.add_argument('-q', '--quiet', action='store_true', help='less screen output')
-    p.add_argument('-V', '--version', action='version', version='%(prog)s ' + __version__)
+    p.add_argument('-V', '--version', action=_VersionAction,
+                   help="show the program's version, author and repository, and exit")
     return p.parse_args(argv)
 
 

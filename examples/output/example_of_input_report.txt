@@ -1,12 +1,14 @@
 ====================================================================================================
- McMaille 5.0 (pyMcMaille)  --  powder pattern indexing by Monte Carlo and grid search
- Python successor of McMaille 4.00, created by Armel Le Bail (2002-2006)  |  GNU GPL v3+
- Original program: https://www.cristal.org/McMaille/McMaille-v4.html
- Please cite: A. Le Bail, "Monte Carlo indexing with McMaille", Powder Diffraction 19 (2004) 249-254
+ pyMcMaille (McMaille 5.0)  --  powder pattern indexing by Monte Carlo and grid search
+ Developed by Samuele Fanetti, LENS - European Laboratory for Non-Linear Spectroscopy
+ Official repository : https://github.com/borlongioffei/pyMcMaille      (GNU GPL v3 or later)
+ Based on McMaille 4.00 by Armel Le Bail : https://www.cristal.org/McMaille/McMaille-v4.html
+ Please cite : S. Fanetti, pyMcMaille (McMaille 5.0), https://github.com/borlongioffei/pyMcMaille
+               A. Le Bail, "Monte Carlo indexing with McMaille", Powder Diffraction 19 (2004) 249-254
 ====================================================================================================
  Input file   : /home/claude/mcmaille-py/examples/example_of_input.dat
  Title        : 1.85
- Date         : 2026-12-15 09:30:29        total time 0.5 s
+ Date         : 2026-12-15 10:04:43        total time 0.4 s
  Wavelength   : 0.49499 A        zero point added to the data : 0.0000 deg
  Mode         : Monte Carlo (Ngrid 0)
  Column width : W = 0.1000 deg      max. unindexed peaks Nind = 3
@@ -49,7 +51,7 @@
  SEARCH SUMMARY
 ----------------------------------------------------------------------------------------------------
   search                              runs     trials  refined   time(s)    hkl  best Rp  remark
-  monoclinic MC                          1      16000     4398       0.4     42   0.0945  same cell found more than 5 times
+  monoclinic MC                          1      16000     4398       0.3     42   0.0945  same cell found more than 5 times
   distinct cell proposals kept: 7
 
 ====================================================================================================
@@ -223,5 +225,6 @@
  a high figure of merit that index all lines, then confirm by whole-pattern fitting
  (Le Bail or Pawley), starting from the holohedral space group of the lattice.
 ====================================================================================================
- McMaille: A. Le Bail, Powder Diffraction 19 (2004) 249-254.  https://www.cristal.org/McMaille/McMaille-v4.html
+ Report written by pyMcMaille (McMaille 5.0), developed by Samuele Fanetti - https://github.com/borlongioffei/pyMcMaille
+ Based on McMaille 4.00 by Armel Le Bail - https://www.cristal.org/McMaille/McMaille-v4.html
 ====================================================================================================

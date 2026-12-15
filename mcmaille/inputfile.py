@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# McMaille-Py -- powder pattern indexing by Monte Carlo and grid search.
+# pyMcMaille (McMaille 5.0) -- powder pattern indexing by Monte Carlo and grid search.
+# Developed by Samuele Fanetti, LENS -- https://github.com/borlongioffei/pyMcMaille
 # Copyright (C) 2002-2006 Armel Le Bail (original FORTRAN McMaille 4.00)
 # Copyright (C) 2026 Samuele Fanetti, LENS (Python port and optimisations)
 # Licensed under the GNU GPL v3 or later; see the LICENSE file.
@@ -269,7 +270,7 @@ def systems_from_codes(inp):
     """Crystal systems to search, from the McMaille symmetry codes.
 
     The second code may be 1 (hexagonal), 2 (rhombohedral) or, as an
-    extension of McMaille-Py, 3 (both)."""
+    extension of pyMcMaille, 3 (both)."""
     from . import kernels as K
     if inp.blackbox:
         out = [K.CUBIC, K.HEXAGONAL, K.RHOMBOHEDRAL, K.TETRAGONAL,
@@ -317,7 +318,8 @@ def write_input(path, inp, include=None):
         include = range(len(inp.raw_pos))
     include = set(include)
     sysset = set(inp.systems)
-    lines = [inp.title or 'McMaille-Py',
+    from . import CREDIT_LINE
+    lines = ['! written by ' + CREDIT_LINE, inp.title or 'pyMcMaille',
              '! Wavelength, zeropoint, Ngrid']
     if inp.blackbox:
         ng = 4 if inp.blackbox_grid else (-3 if inp.no_triclinic else 3)

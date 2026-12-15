@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# McMaille-Py -- see the LICENSE file (GNU GPL v3 or later).
+# pyMcMaille (McMaille 5.0) by Samuele Fanetti -- https://github.com/borlongioffei/pyMcMaille
+# GNU GPL v3 or later, see the LICENSE file.
 """Write a synthetic McMaille black-box .dat file from a known cell.
 
 Example (orthorhombic C, Cu Ka1, 20 lines, 0.01 deg noise, 2 impurities)::

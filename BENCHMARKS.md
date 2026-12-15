@@ -1,5 +1,9 @@
 # Benchmarks
 
+Benchmarks of [pyMcMaille](https://github.com/borlongioffei/pyMcMaille)
+(McMaille 5.0, by Samuele Fanetti) against the original FORTRAN McMaille 4.00
+by Armel Le Bail.
+
 All tests were run on a 2-core cloud machine. FORTRAN McMaille 4.00 was
 compiled with `gfortran -std=legacy -O2` (single processor version).
 
@@ -13,19 +17,19 @@ stop after a few thousand trials and find the same cell:
 | | a | b | c | β | V | indexed |
 |---|---|---|---|---|---|---|
 | FORTRAN (CELREF) | 14.469(18) | 5.499(6) | 11.604(13) | 112.36(5) | 853.8 | 17/19 |
-| McMaille-Py | 14.473(16) | 5.501(6) | 11.604(13) | 112.34(4) | 854(2) | 17/19 |
+| pyMcMaille | 14.473(16) | 5.501(6) | 11.604(13) | 112.34(4) | 854(2) | 17/19 |
 
 Throughput with the early stop disabled, so that the same work is compared:
 
 | program | trials/s |
 |---|---|
 | FORTRAN, 1 core | 5 900 |
-| McMaille-Py, `--refine mc --hkl files`, 1 thread | 9 900 |
-| McMaille-Py, `--refine mc`, 2 threads | 32 500 |
-| McMaille-Py, defaults, 2 threads | 227 000 |
+| pyMcMaille, `--refine mc --hkl files`, 1 thread | 9 900 |
+| pyMcMaille, `--refine mc`, 2 threads | 32 500 |
+| pyMcMaille, defaults, 2 threads | 227 000 |
 
 The 9×10⁷ tests of the input file, without early stop, would take about
-4 h with the FORTRAN code and about 7 min with McMaille-Py.
+4 h with the FORTRAN code and about 7 min with pyMcMaille.
 
 ## 2. Black box mode on synthetic patterns
 
@@ -37,15 +41,15 @@ lattice in the true crystal system.
 
 ### 2a. Clean data (σ = 0.003°)
 
-McMaille-Py solved **10/10** in 0.6 to 7.2 s each (2 threads).
+pyMcMaille solved **10/10** in 0.6 to 7.2 s each (2 threads).
 
 ### 2b. Noisy data: σ(2θ) = 0.01° and 2 impurity peaks per pattern (seed 11)
 
-McMaille-Py ran with **1 thread**, so the times compare directly with the
+pyMcMaille ran with **1 thread**, so the times compare directly with the
 single-core FORTRAN code (the FORTRAN run used the other core at the same
 time).
 
-| case | true cell | McMaille-Py rank 1 | time | FORTRAN suggestion | time |
+| case | true cell | pyMcMaille rank 1 | time | FORTRAN suggestion | time |
 |---|---|---|---|---|---|
 | cubF | cubic F 8.082 | cubic F 8.0818 | 11.5 s | rhombohedral R 5.716/13.993 (same lattice, lower symmetry) | 83 s |
 | cubP | cubic P 4.123 | cubic P 4.1229 | 8.0 s | cubic **I** 4.1230 (wrong lattice) | 60 s |
@@ -61,7 +65,7 @@ time).
 \* The FORTRAN black box runs on noisy data take tens of minutes per
 pattern, so the comparison was stopped after the hexagonal case.
 
-McMaille-Py solved **10/10**, every time with the correct crystal system and
+pyMcMaille solved **10/10**, every time with the correct crystal system and
 Bravais lattice, and with the two impurity peaks left unindexed.
 
 ## 3. Triclinic (manual mode)

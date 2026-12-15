@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# McMaille-Py -- powder pattern indexing by Monte Carlo and grid search.
+# pyMcMaille (McMaille 5.0) -- powder pattern indexing by Monte Carlo and grid search.
+# Developed by Samuele Fanetti, LENS -- https://github.com/borlongioffei/pyMcMaille
 # Copyright (C) 2002-2006 Armel Le Bail (original FORTRAN McMaille 4.00)
-# Copyright (C) 2026 McMaille-Py contributors (Python port and optimisations)
+# Copyright (C) 2026 Samuele Fanetti, LENS (Python port and optimisations)
 # Licensed under the GNU GPL v3 or later; see the LICENSE file.
 """Search orchestration: problem set-up, search plan (manual / black box),
 parallel Monte Carlo and grid runs, and the store of cell proposals."""
@@ -388,6 +389,7 @@ class Options:
     time_limit: float = 0.0          # seconds, 0 = none
     quiet: bool = False
     epoch_seconds: float = 1.5
+    wavelength_esd: float = 0.0      # A, systematic, reported separately
 
 
 @dataclass

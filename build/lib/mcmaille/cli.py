@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# McMaille-Py -- powder pattern indexing by Monte Carlo and grid search.
+# pyMcMaille (McMaille 5.0) -- powder pattern indexing by Monte Carlo and grid search.
+# Developed by Samuele Fanetti, LENS -- https://github.com/borlongioffei/pyMcMaille
 # Copyright (C) 2002-2006 Armel Le Bail (original FORTRAN McMaille 4.00)
-# Copyright (C) 2026 McMaille-Py contributors (Python port and optimisations)
+# Copyright (C) 2026 Samuele Fanetti, LENS (Python port and optimisations)
 # Licensed under the GNU GPL v3 or later; see the LICENSE file.
 """Command line interface:  ``mcmaille name``  (reads name.dat)."""
 import argparse
@@ -14,7 +15,7 @@ from typing import List, Optional
 
 import numpy as np
 
-from . import __version__
+from . import AUTHOR, CITE_SOFTWARE, FULL_NAME, ORIGINAL_URL, REPOSITORY
 from . import analysis as A
 from . import inputfile
 from . import kernels as K
@@ -23,19 +24,40 @@ from . import search as S
 
 BANNER = """\
 ==============================================================================
- McMaille-Py %s - powder pattern indexing by Monte Carlo and grid search
- Python port of McMaille 4.00 (A. Le Bail).  GNU GPL v3 or later.
- If useful, please cite: A. Le Bail, Powder Diffraction 19 (2004) 249-254.
-==============================================================================""" % __version__
+ %(full)s - powder pattern indexing by Monte Carlo and grid search
+ Developed by %(author)s, LENS - European Laboratory for Non-Linear Spectroscopy
+ %(repo)s          GNU GPL v3 or later
+ Based on McMaille 4.00 by Armel Le Bail
+ (%(orig)s)
+ Please cite: %(cite_sw)s
+              A. Le Bail, Powder Diffraction 19 (2004) 249-254
+==============================================================================""" % dict(
+    full=FULL_NAME, author=AUTHOR, repo=REPOSITORY, orig=ORIGINAL_URL, cite_sw=CITE_SOFTWARE)
+
+
+class _VersionAction(argparse.Action):
+    """--version: print the credit lines unchanged (argparse would re-wrap them)."""
+
+    def __init__(self, option_strings, dest=argparse.SUPPRESS, default=argparse.SUPPRESS,
+                 help=None):
+        super().__init__(option_strings, dest=dest, default=default, nargs=0, help=help)
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        print('%s by %s\n%s\nBased on McMaille 4.00 by Armel Le Bail, %s'
+              % (FULL_NAME, AUTHOR, REPOSITORY, ORIGINAL_URL))
+        parser.exit()
 
 
 def parse_args(argv=None):
     p = argparse.ArgumentParser(
         prog='mcmaille',
-        description='Index a powder diffraction pattern (McMaille .dat input).',
+        description='%s by %s: index a powder diffraction pattern (McMaille '
+                    '.dat input).  %s' % (FULL_NAME, AUTHOR, REPOSITORY),
         epilog='Outputs: NAME_report.txt, NAME_cells.csv, NAME.ckm (and '
                'NAME-new.dat in black box mode).  At the end a window shows '
-               'the pattern and the cells found (use --no-gui to skip it).')
+               'the pattern and the cells found (use --no-gui to skip it).  '
+               'Please cite: %s; A. Le Bail, Powder Diffraction 19 (2004) 249-254.'
+               % CITE_SOFTWARE)
     p.add_argument('name', nargs='?', help='input file (NAME or NAME.dat)')
     p.add_argument('-o', '--outdir', help='output directory (default: next to the input)')
     p.add_argument('-t', '--threads', type=int, default=0,
@@ -63,6 +85,9 @@ def parse_args(argv=None):
                         'times (McMaille behaviour, default 5; 0 = never)')
     p.add_argument('--top', type=int, default=3,
                    help='number of best cells detailed in the report (default 3)')
+    p.add_argument('--wavelength-esd', type=float, default=0.0, metavar='DL',
+                   help='uncertainty of the wavelength (A); its systematic effect on '
+                        'the cell lengths and the volume is added in the report')
     p.add_argument('--no-zero', action='store_true',
                    help='do not refine a zero shift in the final refinement')
     p.add_argument('--time-limit', type=float, default=0.0,
@@ -70,7 +95,8 @@ def parse_args(argv=None):
     p.add_argument('--no-gui', action='store_true',
                    help='do not open the results window at the end')
     p.add_argument('-q', '--quiet', action='store_true', help='less screen output')
-    p.add_argument('-V', '--version', action='version', version='%(prog)s ' + __version__)
+    p.add_argument('-V', '--version', action=_VersionAction,
+                   help="show the program's version, author and repository, and exit")
     return p.parse_args(argv)
 
 
@@ -207,7 +233,8 @@ def main(argv=None):
                      refine=args.refine, hkl_source=args.hkl,
                      hkl_dir=args.hkl_dir, nsol_stop=args.nsol_stop,
                      time_limit=args.time_limit, quiet=args.quiet,
-                     refine_margin=args.refine_margin)
+                     refine_margin=args.refine_margin,
+                     wavelength_esd=abs(args.wavelength_esd))
     if not args.quiet:
         d0 = inp.wavelength / (2 * np.sin(np.radians(inp.tth[0] / 2)))
         print(' Data file : %s   (%d peaks, wavelength %.5f A)'

@@ -1,0 +1,37 @@
+cff-version: 1.2.0
+message: >-
+  If you use this software, please cite it as below, together with the
+  original McMaille paper (A. Le Bail, Powder Diffraction 19 (2004) 249-254).
+title: "pyMcMaille (McMaille 5.0): powder pattern indexing by Monte Carlo and grid search"
+type: software
+authors:
+  - given-names: Samuele
+    family-names: Fanetti
+    affiliation: "LENS - European Laboratory for Non-Linear Spectroscopy"
+version: "5.0"
+license: GPL-3.0-or-later
+repository-code: "https://github.com/borlongioffei/pyMcMaille"
+url: "https://github.com/borlongioffei/pyMcMaille"
+keywords:
+  - powder diffraction
+  - indexing
+  - unit cell
+  - high pressure
+  - diamond anvil cell
+references:
+  - type: article
+    authors:
+      - given-names: Armel
+        family-names: Le Bail
+    title: "Monte Carlo indexing with McMaille"
+    journal: "Powder Diffraction"
+    volume: 19
+    year: 2004
+    start: 249
+    end: 254
+  - type: software
+    authors:
+      - given-names: Armel
+        family-names: Le Bail
+    title: "McMaille 4.00"
+    url: "https://www.cristal.org/McMaille/McMaille-v4.html"

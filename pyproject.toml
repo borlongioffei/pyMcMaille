@@ -5,13 +5,16 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "mcmaille"
 version = "5.0"
-description = "McMaille 5.0: powder diffraction pattern indexing by Monte Carlo and grid search (Python successor of McMaille 4.00 by A. Le Bail)"
+description = "pyMcMaille (McMaille 5.0) by Samuele Fanetti: powder diffraction pattern indexing by Monte Carlo and grid search, based on McMaille 4.00 by A. Le Bail"
 readme = "README.md"
 license = "GPL-3.0-or-later"
 license-files = ["LICENSE"]
 requires-python = ">=3.9"
 authors = [
+  { name = "Samuele Fanetti" },
   { name = "Armel Le Bail", email = "alb@cristal.org" },
+]
+maintainers = [
   { name = "Samuele Fanetti" },
 ]
 keywords = ["powder diffraction", "indexing", "crystallography", "unit cell", "Monte Carlo"]
@@ -29,6 +32,8 @@ dependencies = [
 
 [project.urls]
 Homepage = "https://github.com/borlongioffei/pyMcMaille"
+Repository = "https://github.com/borlongioffei/pyMcMaille"
+Issues = "https://github.com/borlongioffei/pyMcMaille/issues"
 "Original McMaille" = "https://www.cristal.org/McMaille/McMaille-v4.html"
 
 [project.optional-dependencies]
