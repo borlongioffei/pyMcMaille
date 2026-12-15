@@ -12,7 +12,7 @@ license-files = ["LICENSE"]
 requires-python = ">=3.9"
 authors = [
   { name = "Armel Le Bail", email = "alb@cristal.org" },
-  { name = "McMaille-Py contributors" },
+  { name = "Samuele Fanetti" },
 ]
 keywords = ["powder diffraction", "indexing", "crystallography", "unit cell", "Monte Carlo"]
 classifiers = [

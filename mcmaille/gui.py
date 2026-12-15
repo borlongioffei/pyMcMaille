@@ -2,7 +2,7 @@
 #
 # McMaille-Py -- powder pattern indexing by Monte Carlo and grid search.
 # Copyright (C) 2002-2006 Armel Le Bail (original FORTRAN McMaille 4.00)
-# Copyright (C) 2026 McMaille-Py contributors (Python port and optimisations)
+# Copyright (C) 2026 Samuele Fanetti, LENS (Python port and optimisations)
 # Licensed under the GNU GPL v3 or later; see the LICENSE file.
 """Results window (Tk + matplotlib).
 
@@ -479,14 +479,26 @@ class ResultsWindow:
             fom = ('M(%d) = %.1f   F(%d) = %.1f   Rp = %.4f   Score = %.1f   found %d time(s)'
                    % (a['n_fom'], a['m20'], a['n_fom'], a['f20'], a['rp_best'],
                       a['score'], sol.nsol))
-        txt = ('%s %s   space group %s (No. %d)%s\n'
-               'a = %.5f  b = %.5f  c = %.5f\nalpha = %.3f  beta = %.3f  gamma = %.3f'
-               '   V = %.2f\nzero shift %.4f deg   indexed %d/%d included peaks\n%s'
+        if self.edited or not a.get('dof'):
+            cells = ('a = %.5f  b = %.5f  c = %.5f\nalpha = %.3f  beta = %.3f  gamma = %.3f'
+                     '   V = %.2f A^3\nzero shift %.4f deg' % (*c, C.volume(c), self.cur_zero))
+        else:
+            from .output import fmt_esd, value_sigma
+            e = a['esd']
+            vs, ss, dec = value_sigma(a['volume'], a['volume_esd'])
+            t = a['t95']
+            cells = ('a = %s  b = %s  c = %s\nalpha = %s  beta = %s  gamma = %s\n'
+                     'V = %s \u00b1 %s A^3 (95%%: %.*f-%.*f)   zero %s deg'
+                     % (fmt_esd(c[0], e[0]), fmt_esd(c[1], e[1]), fmt_esd(c[2], e[2]),
+                        fmt_esd(c[3], e[3], 3), fmt_esd(c[4], e[4], 3), fmt_esd(c[5], e[5], 3),
+                        vs, ss, dec, a['volume'] - t * a['volume_esd'],
+                        dec, a['volume'] + t * a['volume_esd'],
+                        fmt_esd(self.cur_zero, a['zero_esd'], 4)))
+        txt = ('%s %s   space group %s (No. %d)%s\n%s   indexed %d/%d included peaks\n%s'
                % (SYS_NAME[sol.sysid], sol.centring, a['sg_name'], a['sg_number'],
                   ('   [supercell x%d of #%d]' % (a['supercell_of'][1], a['supercell_of'][0])
                    if a.get('supercell_of') else ''),
-                  c[0], c[1], c[2], c[3], c[4], c[5], C.volume(c), self.cur_zero,
-                  nidx, int(inc.sum()), fom))
+                  cells, nidx, int(inc.sum()), fom))
         self._set_info(txt)
 
     # ---------------- peak list ----------------

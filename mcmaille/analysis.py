@@ -2,7 +2,7 @@
 #
 # McMaille-Py -- powder pattern indexing by Monte Carlo and grid search.
 # Copyright (C) 2002-2006 Armel Le Bail (original FORTRAN McMaille 4.00)
-# Copyright (C) 2026 McMaille-Py contributors (Python port and optimisations)
+# Copyright (C) 2026 Samuele Fanetti, LENS (Python port and optimisations)
 # Licensed under the GNU GPL v3 or later; see the LICENSE file.
 """Post-processing of cell proposals.
 
@@ -234,39 +234,103 @@ def _dtt_dq(q, lam):
     return (360.0 / math.pi) * (lam / (4.0 * np.sqrt(q))) / np.sqrt(1.0 - x * x)
 
 
-def _gauss_newton(sysid, gc, z, Xa, tto, lam, refine_zero, ncyc=8):
+# two-sided 95 % quantiles of Student's t distribution
+_T975 = {1: 12.706, 2: 4.303, 3: 3.182, 4: 2.776, 5: 2.571, 6: 2.447, 7: 2.365,
+         8: 2.306, 9: 2.262, 10: 2.228, 11: 2.201, 12: 2.179, 13: 2.160, 14: 2.145,
+         15: 2.131, 16: 2.120, 17: 2.110, 18: 2.101, 19: 2.093, 20: 2.086, 21: 2.080,
+         22: 2.074, 23: 2.069, 24: 2.064, 25: 2.060, 26: 2.056, 27: 2.052, 28: 2.048,
+         29: 2.045, 30: 2.042, 40: 2.021, 60: 2.000, 120: 1.980}
+
+
+def t95(dof):
+    """Two-sided 95 % Student t factor for `dof` degrees of freedom."""
+    if dof < 1:
+        return float('nan')
+    if dof in _T975:
+        return _T975[dof]
+    keys = sorted(_T975)
+    if dof > keys[-1]:
+        lo, hi, tl, th = 120, float('inf'), 1.980, 1.960
+    else:
+        lo = max(k for k in keys if k < dof)
+        hi = min(k for k in keys if k > dof)
+        tl, th = _T975[lo], _T975[hi]
+    # linear interpolation in 1/dof
+    x, xl = 1.0 / dof, 1.0 / lo
+    xh = 0.0 if hi == float('inf') else 1.0 / hi
+    return th + (tl - th) * (x - xh) / (xl - xh)
+
+
+def _residuals_jacobian(gc, z, Xa, tto, lam, refine_zero):
+    qc = Xa @ gc
+    if np.any(qc <= 0) or np.any(0.5 * lam * np.sqrt(qc) >= 1):
+        return None, None
+    r = (tto + z) - C.two_theta(qc, lam)
+    J = -_dtt_dq(qc, lam)[:, None] * Xa
+    if refine_zero:
+        J = np.hstack([J, np.ones((len(r), 1))])
+    return r, J
+
+
+def _gauss_newton(sysid, gc, z, Xa, tto, lam, refine_zero, ncyc=8, sw=None):
+    """Weighted Gauss-Newton on 2theta: minimises sum w_i r_i^2 with
+    r_i = (2th_obs,i + z) - 2th_calc,i and w_i = sw_i^2."""
     npm = len(gc)
+    if sw is None:
+        sw = np.ones(len(tto))
     for _ in range(ncyc):
-        qc = Xa @ gc
-        if np.any(qc <= 0) or np.any(0.5 * lam * np.sqrt(qc) >= 1):
+        r, J = _residuals_jacobian(gc, z, Xa, tto, lam, refine_zero)
+        if r is None:
             return None, None, None
-        ttc = C.two_theta(qc, lam)
-        r = (tto + z) - ttc
-        dq = _dtt_dq(qc, lam)
-        J = -dq[:, None] * Xa
-        if refine_zero:
-            J = np.hstack([J, np.ones((len(r), 1))])
-        delta, *_ = np.linalg.lstsq(J, -r, rcond=None)
+        delta, *_ = np.linalg.lstsq(sw[:, None] * J, -sw * r, rcond=None)
         gc = gc + delta[:npm]
         if refine_zero:
             z = z + delta[npm]
         if np.max(np.abs(delta[:npm] / np.maximum(np.abs(gc), 1e-12))) < 1e-10:
             break
-    qc = Xa @ gc
-    ttc = C.two_theta(qc, lam)
-    r = (tto + z) - ttc
-    dq = _dtt_dq(qc, lam)
-    J = -dq[:, None] * Xa
-    if refine_zero:
-        J = np.hstack([J, np.ones((len(r), 1))])
+    r, J = _residuals_jacobian(gc, z, Xa, tto, lam, refine_zero)
+    if r is None:
+        return None, None, None
     return gc, z, (r, J)
 
 
+# derived quantities whose uncertainties are reported
+DERIVED = ('a', 'b', 'c', 'alpha', 'beta', 'gamma', 'V', 'zero')
+
+
+def _derived(sysid, gc, z):
+    cell = C.gc_to_cell(sysid, gc)
+    if cell is None:
+        return None
+    return np.r_[cell, C.volume(cell), z]
+
+
+def _derived_jacobian(sysid, gc, z, use_zero):
+    """d(a, b, c, alpha, beta, gamma, V, zero) / d(parameters), numerically
+    (central differences); parameters = reciprocal metric terms [+ zero]."""
+    npm = len(gc)
+    G = np.zeros((len(DERIVED), npm + (1 if use_zero else 0)))
+    for i in range(npm):
+        h = 1e-6 * max(abs(gc[i]), 1e-8)
+        gp, gm = gc.copy(), gc.copy()
+        gp[i] += h
+        gm[i] -= h
+        dp, dm = _derived(sysid, gp, z), _derived(sysid, gm, z)
+        if dp is None or dm is None:
+            return None
+        G[:, i] = (dp - dm) / (2 * h)
+    if use_zero:
+        G[7, npm] = 1.0
+    return G
+
+
 def refine_final(prob, sysid, cell, centring, refine_zero=True):
-    """Least squares refinement of the cell (and zero shift) on 2theta.
+    """Least squares refinement of the cell (and zero shift) on 2theta, with
+    the uncertainties of all the derived quantities.
 
     The zero shift z is defined like the McMaille/TREOR zero point: it is
-    *added* to the observed 2theta values.
+    *added* to the observed 2theta values.  The method is documented in
+    README.md, section "Uncertainties".
     """
     lam = prob.lam
     npm = K.nparams(sysid)
@@ -286,11 +350,14 @@ def refine_final(prob, sysid, cell, centring, refine_zero=True):
         if len(J) < nfree + 1:
             break
         Xa = C.design_matrix(sysid, hkl[assign[J]])
+        # relative weights from the individual widths (all 1 when W > 0)
+        wid = prob.width[J]
+        sw = np.mean(wid) / wid
         gc0 = C.cell_to_gc(sysid, cell)
         use_zero = refine_zero and len(J) >= nfree + 2
-        gc, z1, extra = _gauss_newton(sysid, gc0, z, Xa, prob.tto[J], lam, use_zero)
+        gc, z1, extra = _gauss_newton(sysid, gc0, z, Xa, prob.tto[J], lam, use_zero, sw=sw)
         if gc is None or (use_zero and abs(z1) > 1.0):
-            gc, z1, extra = _gauss_newton(sysid, gc0, 0.0, Xa, prob.tto[J], lam, False)
+            gc, z1, extra = _gauss_newton(sysid, gc0, 0.0, Xa, prob.tto[J], lam, False, sw=sw)
             use_zero = False
             if gc is None:
                 break
@@ -298,51 +365,71 @@ def refine_final(prob, sysid, cell, centring, refine_zero=True):
         if newcell is None:
             break
         cell, z = newcell, z1
-        result = (gc, z, extra, J, use_zero)
+        result = (gc, z, extra, J, use_zero, Xa, sw, hkl[assign[J]])
         if fac == NARROW and last_assign is not None and \
                 np.array_equal(assign, last_assign):
             break
         last_assign = assign
     out = dict(cell=cell, zero=z, zero_refined=False, esd=np.zeros(6),
-               zero_esd=0.0, sigma=float('nan'))
+               zero_esd=0.0, sigma=float('nan'), volume_esd=float('nan'),
+               nref=0, nparam=0, dof=0, t95=float('nan'), cov=None,
+               jack_esd=None, influence=None, dzero=None)
     if result is None:
         return out
-    gc, z, (r, Jm), Jidx, use_zero = result
-    dof = len(r) - Jm.shape[1]
-    s2 = float(r @ r / dof) if dof > 0 else float('nan')
+    gc, z, (r, Jm), Jidx, use_zero, Xa, sw, hkl_used = result
+    n, p = Jm.shape
+    dof = n - p
+    rw = sw * r
+    Jw = sw[:, None] * Jm
+    # scale of the errors from the residuals: s^2 = sum w r^2 / (n - p)
+    s2 = float(rw @ rw / dof) if dof > 0 else float('nan')
     try:
-        cov = s2 * np.linalg.inv(Jm.T @ Jm)
+        cov_p = s2 * np.linalg.inv(Jw.T @ Jw)
     except np.linalg.LinAlgError:
-        cov = np.full((Jm.shape[1], Jm.shape[1]), np.nan)
-    # propagate to cell parameters by numerical differentiation
-    D = np.zeros((6, npm))
-    for i in range(npm):
-        h = 1e-6 * max(abs(gc[i]), 1e-8)
-        gp, gm = gc.copy(), gc.copy()
-        gp[i] += h
-        gm[i] -= h
-        cp, cm = C.gc_to_cell(sysid, gp), C.gc_to_cell(sysid, gm)
-        if cp is None or cm is None:
-            continue
-        D[:, i] = (cp - cm) / (2 * h)
-    cg = cov[:npm, :npm]
-    esd = np.sqrt(np.maximum(np.einsum('ij,jk,ik->i', D, cg, D), 0.0))
-    # volume esd
-    dv = np.zeros(npm)
-    for i in range(npm):
-        h = 1e-6 * max(abs(gc[i]), 1e-8)
-        gp, gm = gc.copy(), gc.copy()
-        gp[i] += h
-        gm[i] -= h
-        cp, cm = C.gc_to_cell(sysid, gp), C.gc_to_cell(sysid, gm)
-        if cp is None or cm is None:
-            continue
-        dv[i] = (C.volume(cp) - C.volume(cm)) / (2 * h)
-    vesd = float(np.sqrt(max(dv @ cg @ dv, 0.0)))
-    out.update(cell=cell, zero=z, zero_refined=use_zero, esd=esd,
-               zero_esd=float(np.sqrt(cov[npm, npm])) if use_zero else 0.0,
+        cov_p = np.full((p, p), np.nan)
+    G = _derived_jacobian(sysid, gc, z, use_zero)
+    if G is None:
+        cov = np.full((len(DERIVED), len(DERIVED)), np.nan)
+    else:
+        cov = G @ cov_p @ G.T
+    sig = np.sqrt(np.maximum(np.diag(cov), 0.0))
+    # zero not refined: sensitivity of the results to an error of the fixed
+    # zero point (d derived / d zero, per degree), from the normal equations
+    dzero = None
+    if not use_zero and G is not None:
+        try:
+            dp = -np.linalg.solve(Jw.T @ Jw, Jw.T @ sw)
+            dzero = G @ dp
+        except np.linalg.LinAlgError:
+            dzero = None
+    # jackknife: refit leaving out each peak in turn (same assignment)
+    jack, infl = None, None
+    if dof >= 2 and np.isfinite(s2):
+        vals = []
+        for k in range(n):
+            m = np.arange(n) != k
+            gk, zk, ex = _gauss_newton(sysid, gc.copy(), z, Xa[m], prob.tto[Jidx][m], lam,
+                                       use_zero, ncyc=6, sw=sw[m])
+            dk = _derived(sysid, gk, zk) if gk is not None else None
+            if dk is None:
+                vals = None
+                break
+            vals.append(dk)
+        if vals is not None:
+            V = np.array(vals)
+            full = _derived(sysid, gc, z)
+            jack = np.sqrt((n - 1) / n * np.sum((V - V.mean(axis=0)) ** 2, axis=0))
+            # influence of each peak on the volume
+            dv = V[:, 6] - full[6]
+            k = int(np.argmax(np.abs(dv)))
+            infl = dict(peak=int(Jidx[k]) + 1, hkl=tuple(int(x) for x in hkl_used[k]),
+                        dV=float(dv[k]), nsig=float(abs(dv[k]) / sig[6]) if sig[6] > 0 else 0.0)
+    out.update(cell=cell, zero=z, zero_refined=use_zero, esd=sig[:6].copy(),
+               zero_esd=float(sig[7]) if use_zero else 0.0,
                sigma=math.sqrt(s2) if s2 == s2 else float('nan'),
-               volume_esd=vesd, nref=len(r))
+               volume_esd=float(sig[6]), nref=n, nparam=p, dof=dof, t95=t95(dof),
+               cov=cov, jack_esd=jack, influence=infl, weighted=bool(np.ptp(sw) > 0),
+               dzero=dzero)
     return out
 
 
@@ -427,7 +514,11 @@ def analyse(prob, sol, refine_zero=True):
                 eps_tt=(np.mean(np.abs([r['delta'] for r in rows if r['indexed']]))
                         if nidx else float('nan')),
                 rows=rows, lines_q=q, lines_hkl=hkl, sg_name=sg_name,
-                sg_number=sg_num, symops=symops)
+                sg_number=sg_num, symops=symops,
+                nref=ref['nref'], nparam=ref['nparam'], dof=ref['dof'],
+                t95=ref['t95'], cov=ref['cov'], jack_esd=ref['jack_esd'],
+                influence=ref['influence'], weighted=ref.get('weighted', False),
+                dzero=ref.get('dzero'))
 
 
 def rank_key(sol):

@@ -48,6 +48,7 @@ pattern, change the peaks, the systems and the limits, and run again.
 - [Input file](#input-file)
 - [Output files](#output-files)
 - [Results window](#results-window)
+- [Uncertainties of the refined cells](#uncertainties-of-the-refined-cells)
 - [Command line options](#command-line-options)
 - [How it works](#how-it-works)
 - [Performance](#performance)
@@ -409,7 +410,7 @@ For an input `NAME.dat`:
 
 | file | content |
 |---|---|
-| `NAME_report.txt` | The readable report: result at a glance, input summary, search summary, detailed best solutions (refined cell with esd's, zero shift, M(N), F(N), Rp, full hkl table with unindexed peaks), ranked list of all cells, best cell of each crystal system |
+| `NAME_report.txt` | The readable report: result at a glance, input summary, search summary, detailed best solutions (refined cell with esd's, uncertainty table with σ, 95 % intervals and correlations, zero shift, M(N), F(N), Rp, full hkl table with unindexed peaks), ranked list of all cells, best cell of each crystal system |
 | `NAME_cells.csv` | All analysed cells and their figures of merit (spreadsheet friendly) |
 | `NAME.ckm` | Cell list in the CHEKCELL format |
 | `NAME-new.dat` | Black box mode only: a control file for a further manual run |
@@ -459,6 +460,189 @@ The window needs **tkinter** and **matplotlib**. matplotlib is installed with
 pyMcMaille. tkinter ships with most Python builds; on Debian/Ubuntu install it
 with `sudo apt install python3-tk`.
 
+## Uncertainties of the refined cells
+
+Every cell detailed in the report (and every cell in the CSV table and in the
+results window) comes with a standard uncertainty, σ, for each free cell
+parameter, for the volume and for the zero shift. This section explains how
+they are obtained, what they include and what they do not.
+
+### The final refinement
+
+After the search, each reported cell is refined by least squares on the
+observed peak positions:
+
+- **Data**: the indexed peaks only, i.e. those with a calculated line within
+  ±W/6. Each peak keeps a single reflection: the closest one not already
+  taken by another peak.
+- **Parameters** (p in total): the independent terms of the reciprocal
+  metric, on which Q = 1/d² depends linearly (cubic 1, hexagonal,
+  rhombohedral and tetragonal 2, orthorhombic 3, monoclinic 4, triclinic 6),
+  plus the zero shift z. z is not refined with `--no-zero`, or when there
+  are too few peaks.
+- **Function minimised**: S = Σᵢ wᵢ [2θ_obs,i + z − 2θ_calc,i]², summed over
+  the n peaks used, by Gauss–Newton iterations.
+- **Weights**: wᵢ = 1 when W > 0. When individual widths are given (W < 0),
+  wᵢ = (W̄/Wᵢ)², W̄ being the mean width of the peaks used, so a peak
+  twice as broad counts four times less.
+
+### From the fit to the σ's
+
+1. **Error scale from the data.** The error of one peak position is not
+   assumed: it is estimated from the residuals,
+   s² = S_min / (n − p),
+   where n − p is the number of degrees of freedom. The report prints s as
+   `sigma(2theta)`. A fit that leaves larger residuals therefore gives
+   larger σ's.
+2. **Covariance of the fitted parameters**:
+   C_p = s² (JᵀWJ)⁻¹, with Jᵢₖ = ∂rᵢ/∂pₖ = −(d2θ/dQ)ᵢ · ∂Qᵢ/∂pₖ evaluated
+   analytically at the solution.
+3. **Propagation to the reported quantities** (a, b, c, α, β, γ, V, z):
+   C = G C_p Gᵀ, where G = ∂(a, …, V, z)/∂p is computed by central
+   differences. The σ of each quantity is the square root of the
+   corresponding diagonal element of C. This first-order propagation is
+   accurate because the relative errors are small (typically 0.01–0.3 %).
+4. **95 % confidence interval**: value ± t·σ. t is the two-sided 95 %
+   quantile of Student's t distribution with n − p degrees of freedom. It
+   accounts for s itself being estimated from few residuals: t = 12.7 for 1
+   degree of freedom, 4.30 for 2, 2.57 for 5, 2.23 for 10, 2.09 for 20 and
+   1.96 for many. With few peaks, use the interval rather than ±2σ.
+
+In the report, the cell line `a = 14.462(16)` gives σ in units of the last
+digits. The UNCERTAINTIES table gives σ, σ relative to the value, the 95 %
+interval and a jackknife σ (see below) for each free parameter, V and z.
+
+### The volume
+
+V is calculated from the refined cell, and σ(V) is propagated from the
+**full covariance matrix**:
+
+σ²(V) = Σⱼ Σₖ (∂V/∂pⱼ)(∂V/∂pₖ) cov(pⱼ, pₖ).
+
+Correlations between the parameters change σ(V) considerably, so use the
+reported σ(V). Do not recompute it from σ(a), σ(b), σ(c) and σ(β) with the
+independent-error formula (for monoclinic,
+(σV/V)² = (σa/a)² + (σb/b)² + (σc/c)² + (cot β · σβ)²). The report prints
+both numbers. For the annotated example above, with the zero refined:
+
+```
+     parameter            value       sigma   rel.sigma     95% interval (t = 2.18)      jackknife
+     a (A)              14.462       0.016    0.108 %         14.429 .. 14.496         0.011
+     b (A)              5.4955      0.0054    0.099 %         5.4837 .. 5.5074         0.0054
+     c (A)              11.605       0.011    0.097 %         11.581 .. 11.630         0.0097
+     beta (deg)        112.396       0.041    0.036 %        112.307 .. 112.485        0.048
+     V (A^3)             852.8         2.2    0.263 %          847.9 .. 857.7          2.1
+     zero (deg)        -0.0010      0.0058        -          -0.0137 .. 0.0117         0.0046
+  sigma(V) = 2.25 A^3 (0.263 %) is propagated from the full covariance matrix, correlations included;
+  with independent errors on the cell parameters it would be 1.52 A^3.
+  largest correlations: c-zero -0.85, a-zero -0.84, b-zero -0.84, a-c +0.68, b-c +0.66
+```
+
+The zero shift is strongly correlated with all the lengths: at low angles a
+zero shift and a change of the cell size move the peaks almost the same way.
+Refining z therefore includes its uncertainty in σ(V), at the price of a
+larger σ(V).
+
+- **Zero refined** (default): σ(V) includes the uncertainty of the zero.
+- **Zero fixed** (`--no-zero`, with the zero point measured on a standard
+  and given on line 2 of the input): the σ's assume the zero is exact. The
+  report then gives the sensitivity dV/dz, so you can add
+  σ_V,zero = |dV/dz| · σ_z in quadrature. For the example, σ(V) drops to
+  0.51 Å³ with the zero fixed, but an error of only 0.01° on the zero
+  point changes V by −3.7 Å³ (dV/dz = −374 Å³/deg). At λ = 0.495 Å, with
+  all the peaks below 9°, the zero point is the most important
+  systematic error for the volume.
+
+### Wavelength and detector distance
+
+The cell lengths are exactly proportional to λ, and V to λ³. An
+uncertainty σ_λ adds the relative error σ_λ/λ to a, b and c and 3σ_λ/λ to
+V; the angles are not affected. Give it with `--wavelength-esd`. The report
+then shows this systematic part separately and gives the total σ(V); the
+table keeps the statistical σ's only.
+
+With an area detector (such as the mar345 image plate), a relative error
+ΔD/D of the sample–detector distance acts at low angles almost like the
+same relative error of the wavelength: d ∝ λ·D, to within 2 % of the effect
+for 2θ < 9°. To include it, give
+`--wavelength-esd` = λ·√((σ_λ/λ)² + (σ_D/D)²).
+
+For a **pressure series** fitted with an equation of state: a wavelength or
+distance error common to all patterns rescales every volume by the same
+factor. It changes V₀ but not V/V₀, so it does not affect K₀ and K′, and it
+should not be added to the weight of each point. Use the statistical σ(V)
+(including the zero, when the zero is refined) as the weight.
+
+### Checks of robustness
+
+- **Jackknife σ** (last column): the refinement is repeated n times,
+  leaving out one peak each time, and
+  σ_jack = √((n−1)/n · Σᵢ (θ₍ᵢ₎ − θ̄)²).
+  It does not rely on the linear approximation or on equal errors for all
+  peaks. For clean data it is typically 0–30 % larger than the
+  least-squares σ. The report warns when σ_jack(V) > 2.5 σ(V).
+- **Most influential peak**: the peak whose removal changes V the most,
+  with that change in units of σ(V). The report warns when it exceeds 3σ: a
+  wrong position or a wrong indexing of that peak is then likely. In
+  simulations of clean data this never happened (2.2σ at the
+  99th percentile).
+
+### Validation
+
+The σ's and intervals were checked by simulation. Exact peak positions
+were generated for known cells, Gaussian noise was added, and the noisy
+patterns were refined 400–1000 times. The table compares the σ(V) reported
+by the program (mean) with the actual scatter of the refined V, and gives
+how often the 95 % interval contained the true value (range over all the
+parameters):
+
+| case | peaks | n − p | σ(V) reported / scatter | 95 % intervals containing the true value |
+|---|---|---|---|---|
+| monoclinic P, the 17 reflections of the example, noise 0.0056° | 17 | 12 | 0.95 | 92–95 % |
+| monoclinic P, zero fixed, noise 0.004° | 20 | 16 | 0.98 | 93–96 % |
+| cubic F, noise 0.004° | 5 | 3 | 0.91 | 96 % |
+| hexagonal P | 19 | 16 | 0.97 | 94–96 % |
+| tetragonal I | 20 | 17 | 0.96 | 92–94 % |
+| orthorhombic C | 20 | 16 | 0.95 | 92–95 % |
+| triclinic P | 20 | 13 | 0.94 | 92–95 % |
+
+σ(V) agrees with the true scatter to within 10 %, and the σ's of the
+other parameters to within 15 % (at worst β of the monoclinic example,
+0.86), slightly on the optimistic side. The 95 % intervals contain the true
+value 91.5–96 % of the time.
+
+As an independent check, on `examples/example_of_input.dat` the σ's are
+close to those of the CELREF refinement made by the original McMaille 4.00
+on the same data:
+
+| | a (Å) | b (Å) | c (Å) | β (°) | zero (°) |
+|---|---|---|---|---|---|
+| pyMcMaille 5.0 | 0.016 | 0.0059 | 0.013 | 0.044 | 0.0062 |
+| McMaille 4.00 (CELREF) | 0.018 | 0.006 | 0.013 | 0.05 | 0.006 |
+
+### What the σ's do not include
+
+- **Systematic position errors** that are not a constant zero shift:
+  detector geometry (distance, tilt, centre), peak shifts from overlap or
+  from non-hydrostatic stress in the diamond anvil cell. Errors that differ
+  from peak to peak increase the residuals, and so the σ's. Smooth errors
+  that mimic a change of cell size (like a distance error, see above) do
+  not, and must be added separately.
+- **The wavelength**, unless given with `--wavelength-esd`.
+- **The indexing itself**: the σ's assume that the cell and the hkl
+  assignment are correct. A misindexed peak within ±W/6 biases the cell;
+  the jackknife and influence checks are there to reveal it.
+
+### Where to find them
+
+- **Report**: `a = 14.462(16)` notation in the cell lines, and the
+  UNCERTAINTIES block of each detailed solution.
+- **CSV table**: columns `esd_a` … `esd_gamma`, `esd_volume`, `esd_zero`,
+  `n_lsq` (n), `n_param` (p), `dof` (n − p), `sigma_2theta` (s) and `t95`.
+- **Results window**: the cell of the selected solution with its σ's, and
+  V ± σ(V) with the 95 % interval. A cell edited by hand has no σ, because
+  it is not refined.
+
 ## Command line options
 
 | option | meaning |
@@ -473,7 +657,8 @@ with `sudo apt install python3-tk`.
 | `--refine-margin M` | also refine proposals that index up to M peaks fewer than N − Nind (default 1 cubic/hexagonal/tetragonal, 2 orthorhombic, 3 monoclinic, 5 triclinic) |
 | `--hkl {box,files}` | reflection lists: generated for the search box (default), or the original `*.hkl` files (`--hkl-dir DIR`) |
 | `--chains N` | number of parallel Monte Carlo chains (default 4 per thread) |
-| `--no-zero` | do not refine a zero shift in the final refinement |
+| `--no-zero` | do not refine a zero shift in the final refinement: the zero point of the input is taken as exact, and the report gives dV/dzero |
+| `--wavelength-esd DL` | uncertainty of the wavelength in Å; its systematic effect on the lengths and the volume is added in the report (see [Uncertainties](#uncertainties-of-the-refined-cells)) |
 | `-o DIR` | output directory |
 | `-q` | quiet |
 

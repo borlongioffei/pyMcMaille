@@ -157,3 +157,59 @@ def test_results_window(tmp_path):
                                  and abs(before - w.lines_tt).max() < 1e-6)
     finally:
         w.root.destroy()
+
+
+def _mono_reflections():
+    from mcmaille import analysis as A
+    inp = inputfile.read_input(os.path.join(ROOT, 'examples', 'example_of_input.dat'))
+    prob = S.Problem(inp)
+    cell = np.array([14.4624, 5.4955, 11.6053, 90, 112.396, 90])
+    q, hkl = C.complete_lines(K.MONOCLINIC, cell, prob.qcut * 1.05, 'P')
+    asg = A.greedy_assign(C.two_theta(q, inp.wavelength), prob.tto, A.NARROW * prob.w2)
+    return inp, cell, hkl[asg[asg >= 0]]
+
+
+def test_esd_calibration():
+    """The esd's of the final refinement match the scatter of repeated
+    refinements of simulated noisy patterns, and the 95 % intervals cover."""
+    import dataclasses
+    from mcmaille import analysis as A
+    inp, cell, H = _mono_reflections()
+    lam, sigma = inp.wavelength, 0.005
+    tt0 = np.sort(C.two_theta(C.design_matrix(K.MONOCLINIC, H) @
+                              C.cell_to_gc(K.MONOCLINIC, cell), lam))
+    v_true = C.volume(cell)
+    rng = np.random.default_rng(1)
+    vols, esds, inside = [], [], 0
+    for _ in range(300):
+        tto = np.sort(tt0 + rng.normal(0, sigma, len(tt0)))
+        x = dataclasses.replace(inp, tth=list(tto), intensity=[1.0] * len(tto),
+                                width=[0.1] * len(tto), nind=0)
+        out = A.refine_final(S.Problem(x), K.MONOCLINIC, cell, 'P', True)
+        v = C.volume(out['cell'])
+        vols.append(v)
+        esds.append(out['volume_esd'])
+        inside += abs(v - v_true) <= out['t95'] * out['volume_esd']
+    ratio = np.mean(esds) / np.std(vols, ddof=1)
+    assert 0.8 < ratio < 1.2
+    assert 0.88 < inside / 300 < 0.99
+
+
+def test_zero_sensitivity():
+    """With the zero fixed, dV/dzero reported = numerical derivative."""
+    import dataclasses
+    from mcmaille import analysis as A
+    inp, cell, _ = _mono_reflections()
+    r0 = A.refine_final(S.Problem(inp), K.MONOCLINIC, cell, 'P', False)
+    x = dataclasses.replace(inp, tth=list(np.array(inp.tth) + 0.002))
+    r1 = A.refine_final(S.Problem(x), K.MONOCLINIC, cell, 'P', False)
+    dv = C.volume(r1['cell']) - C.volume(r0['cell'])
+    assert dv == pytest.approx(0.002 * r0['dzero'][6], rel=0.05)
+    assert r0['dof'] == r0['nref'] - 4 and not r0['zero_refined']
+
+
+def test_t95():
+    from mcmaille.analysis import t95
+    assert t95(1) == pytest.approx(12.706)
+    assert t95(35) == pytest.approx(2.030, abs=0.003)
+    assert t95(10 ** 6) == pytest.approx(1.960, abs=0.001)

@@ -2,7 +2,7 @@
 #
 # McMaille-Py -- powder pattern indexing by Monte Carlo and grid search.
 # Copyright (C) 2002-2006 Armel Le Bail (original FORTRAN McMaille 4.00)
-# Copyright (C) 2026 McMaille-Py contributors (Python port and optimisations)
+# Copyright (C) 2026 Samuele Fanetti, LENS (Python port and optimisations)
 # Licensed under the GNU GPL v3 or later; see the LICENSE file.
 """Command line interface:  ``mcmaille name``  (reads name.dat)."""
 import argparse
@@ -65,6 +65,9 @@ def parse_args(argv=None):
                         'times (McMaille behaviour, default 5; 0 = never)')
     p.add_argument('--top', type=int, default=3,
                    help='number of best cells detailed in the report (default 3)')
+    p.add_argument('--wavelength-esd', type=float, default=0.0, metavar='DL',
+                   help='uncertainty of the wavelength (A); its systematic effect on '
+                        'the cell lengths and the volume is added in the report')
     p.add_argument('--no-zero', action='store_true',
                    help='do not refine a zero shift in the final refinement')
     p.add_argument('--time-limit', type=float, default=0.0,
@@ -209,7 +212,8 @@ def main(argv=None):
                      refine=args.refine, hkl_source=args.hkl,
                      hkl_dir=args.hkl_dir, nsol_stop=args.nsol_stop,
                      time_limit=args.time_limit, quiet=args.quiet,
-                     refine_margin=args.refine_margin)
+                     refine_margin=args.refine_margin,
+                     wavelength_esd=abs(args.wavelength_esd))
     if not args.quiet:
         d0 = inp.wavelength / (2 * np.sin(np.radians(inp.tth[0] / 2)))
         print(' Data file : %s   (%d peaks, wavelength %.5f A)'
