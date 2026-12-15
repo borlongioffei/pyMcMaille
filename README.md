@@ -54,6 +54,7 @@ pattern, change the peaks, the systems and the limits, and run again.
 - [Installation](#installation)
 - [Quick start](#quick-start)
 - [Input file](#input-file)
+  - [Examples: Monte Carlo and grid search](#two-complete-examples-monte-carlo-and-grid-search)
 - [Output files](#output-files)
 - [Results window](#results-window)
 - [Uncertainties of the refined cells](#uncertainties-of-the-refined-cells)
@@ -91,6 +92,10 @@ numba compiles the search kernels to machine code. The **first run takes about
 mcmaille examples/example_of_input      # reads examples/example_of_input.dat
 # or, without installing:
 python -m mcmaille examples/example_of_input
+
+# the two documented examples of the input section:
+mcmaille examples/monoclinic_mc         # Monte Carlo search
+mcmaille examples/monoclinic_grid       # grid search
 ```
 
 If you give no file name, the program asks for one, as McMaille did. Press
@@ -153,43 +158,241 @@ follows the program and says so.
 
 The 12 limits are present only when `Pmin` is negative.
 
-### Annotated example
+### Two complete examples: Monte Carlo and grid search
 
-A manual-mode Monte Carlo search, restricted to monoclinic cells:
+The two examples index the same pattern (19 peaks measured at
+λ = 0.49499 Å) in the same monoclinic search box, once with the **Monte
+Carlo search** and once with the **grid search**. The files are in
+[`examples/`](examples), commented line by line, and run as they are:
+
+```bash
+mcmaille examples/monoclinic_mc       # Example 1: Monte Carlo search
+mcmaille examples/monoclinic_grid     # Example 2: grid search
+```
+
+The two files differ in **two lines only**:
+
+| line | Example 1 – Monte Carlo | Example 2 – grid search |
+|---|---|---|
+| `Wavelength Zero Ngrid` | `0.49499  0.0000 0` → Ngrid = 0 | `0.49499  0.0000 1` → Ngrid = 1 |
+| the line after the limits | `90000000 1` → **Ntests, Nruns** | `0.05 0.1` → **Spar, Sang** |
+
+Changing `Ngrid` alone is not enough: the line after the limits must change
+too (see the warning under Example 2).
+
+#### Example 1: Monte Carlo search
+
+[`examples/monoclinic_mc.dat`](examples/monoclinic_mc.dat):
 
 ```
-1.85                                                    ← title
-0.49499  0.0000 0                                       ← Wavelength, Zero, Ngrid
- 0 0 0 0 1 0                                            ← symmetry codes: cub hex/rho tet ort mon tri
-0.1  3                                                  ← W, Nind
- -2. 50. 600. 1010. 0.0075 0.2 0.35                     ← Pmin, Pmax, Vmin, Vmax, Rmin, Rmax, Rmaxref
- 13.0 15.5 4.8 5.8 10.5 12.5 90. 90. 112.0 113.5 90. 90.  ← limits (because Pmin < 0)
-90000000 1                                              ← Ntests, Nruns (because Ngrid = 0)
-2.12127 2.905429071804                                  ← 2θ (deg), intensity
+1.85
+! ============================================================================
+! pyMcMaille - Example 1: MONTE CARLO search (Ngrid = 0), monoclinic only
+! Lines starting with ! are comments.  The first other line (above) is the title.
+! ============================================================================
+! Wavelength (A)   zero point (deg, added to 2theta)   Ngrid (0 = Monte Carlo)
+0.49499  0.0000 0
+! Crystal systems: cubic  hex/rho  tetragonal  orthorhombic  monoclinic  triclinic
+0 0 0 0 1 0
+! W = column width (deg 2theta)   Nind = peaks allowed to stay unindexed
+0.1  3
+! Pmin  Pmax  Vmin  Vmax  Rmin  Rmax  Rmaxref   (Pmin < 0: 12 limits follow)
+-2. 50. 600. 1010. 0.0075 0.2 0.35
+! a_min a_max  b_min b_max  c_min c_max  alpha_min alpha_max  beta_min beta_max  gamma_min gamma_max
+13.0 15.5 4.8 5.8 10.5 12.5 90. 90. 112.0 113.5 90. 90.
+! MONTE CARLO:  Ntests (trials per run)   Nruns (number of runs)
+90000000 1
+! 2theta (deg)   intensity
+2.12127 2.905429071804
 4.24117 15.3215
 4.46404 3.93522
-…                                                       (19 peaks in total)
+5.22026 4.75359
+5.2932  4.97372
+5.3731  4.90784
+5.58835 3.48865
+5.81854 30.165
+6.40555 5.32332
+6.56062 43.9258
+6.68768 27.8808
+7.11295 11.0086
+7.39154 6.66904
+7.46437 10.6357
+7.76617 11.782
+7.83611 25.507
+7.95126 22.7657
+8.11536 26.2801
 8.21946 10.0641
 ```
 
-What this file asks for:
+What each line means (line numbers count only the lines that are not
+comments):
 
 | line | values | meaning here |
 |---|---|---|
-| title | `1.85` | the pressure of this measurement, used as a label |
-| 2 | `0.49499 0.0000 0` | λ = 0.49499 Å (synchrotron), no zero correction, Monte Carlo search |
+| 1 | `1.85` | the title: here the pressure of the measurement, used as a label |
+| 2 | `0.49499 0.0000 0` | λ = 0.49499 Å (synchrotron), no zero correction, **Ngrid = 0: Monte Carlo search** |
 | 3 | `0 0 0 0 1 0` | search monoclinic cells only |
 | 4 | `0.1 3` | during the search a calculated line within ±0.05° indexes a peak (±0.017° in the final hkl table); at most 3 of the 19 peaks may stay unindexed |
 | 5 | `-2. 50. 600. 1010. 0.0075 0.2 0.35` | `Pmin` < 0, so the next line gives individual limits and `Pmax` = 50 is **ignored**; cell volume 600–1010 Å³; stop if Rp < 0.0075; keep refined cells with Rp < 0.2; `Rmaxref` = 0.35 (not used, see below) |
 | 6 | `13.0 15.5 4.8 5.8 10.5 12.5 90. 90. 112.0 113.5 90. 90.` | a 13–15.5 Å, b 4.8–5.8 Å, c 10.5–12.5 Å, β 112–113.5°. The α and γ limits are ignored for a monoclinic search (both are 90°) |
-| 7 | `90000000 1` | at most 9×10⁷ Monte Carlo trials, in one run |
-| peaks | 19 lines | the second value (4.24117) is larger than the first, so the positions are read as 2θ in degrees |
+| 7 | `90000000 1` | **Ntests = 9×10⁷** Monte Carlo trials at most, in **Nruns = 1** run |
+| 8– | 19 lines | 2θ (deg) and intensity. The second value (4.24117) is larger than the first, so the positions are read as 2θ |
 
-On this file pyMcMaille 5.0 finds a monoclinic P cell, a = 14.462 Å,
-b = 5.4955 Å, c = 11.605 Å, β = 112.40°, V = 852.8 Å³, which indexes 17 of
-the 19 peaks. The run stops after about 16 000 of the 9×10⁷ trials
-(0.5 s on 2 cores), because the same cell has been found more than 5 times
-(see `Ntests` below).
+How the search runs: trial cells are drawn at random inside the box, and
+every trial that indexes at least 19 − 3 = 16 peaks is refined. Ntests is
+an upper limit. The run stops as soon as the same cell has been found more
+than 5 times, here after 16 000 trials:
+
+```
+monoclinic MC -- 90.00M MC events x 1 run(s)
+   box: a 13-15.5  b 4.8-5.8  c 10.5-12.5  beta 112-113.5   V 600.0-1010.0 A^3
+   new best  Rp=0.0868  a=14.4588 b=5.4970 c=11.6054 beta=112.446  V=   852.52  P  unindexed=2
+   done: 16.0k trials, 4414 refinements, 0.3 s (52.6k/s), 4 new cell(s); same cell found more than 5 times
+
+ Best cells:
+   #  system        L        a         b         c      alpha    beta   gamma        V     Rp    Ind    M(N)  Score
+   1  monoclinic    P    14.4624    5.4955   11.6053  90.000 112.396  90.000    852.80  0.087 17/19    20.1   32.9
+```
+
+Result: monoclinic P, a = 14.462(16) Å, b = 5.4955(54) Å, c = 11.605(11) Å,
+β = 112.396(41)°, **V = 852.8 ± 2.2 Å³**, 17 of 19 peaks indexed. The
+trials are random: another seed (`--seed`) takes another path to the same
+cell. Use `Nruns` > 1 to repeat the search in independent runs.
+
+#### Example 2: grid search
+
+[`examples/monoclinic_grid.dat`](examples/monoclinic_grid.dat):
+
+```
+1.85
+! ============================================================================
+! pyMcMaille - Example 2: GRID search (Ngrid = 1), monoclinic only
+! Lines starting with ! are comments.  The first other line (above) is the title.
+! ============================================================================
+! Wavelength (A)   zero point (deg, added to 2theta)   Ngrid (1 = grid search)
+0.49499  0.0000 1
+! Crystal systems: cubic  hex/rho  tetragonal  orthorhombic  monoclinic  triclinic
+0 0 0 0 1 0
+! W = column width (deg 2theta)   Nind = peaks allowed to stay unindexed
+0.1  3
+! Pmin  Pmax  Vmin  Vmax  Rmin  Rmax  Rmaxref   (Pmin < 0: 12 limits follow)
+-2. 50. 600. 1010. 0.0075 0.2 0.35
+! a_min a_max  b_min b_max  c_min c_max  alpha_min alpha_max  beta_min beta_max  gamma_min gamma_max
+13.0 15.5 4.8 5.8 10.5 12.5 90. 90. 112.0 113.5 90. 90.
+! GRID:  Spar (step on a, b, c in A)   Sang (step on the angles in deg)
+0.05 0.1
+! 2theta (deg)   intensity
+2.12127 2.905429071804
+4.24117 15.3215
+4.46404 3.93522
+5.22026 4.75359
+5.2932  4.97372
+5.3731  4.90784
+5.58835 3.48865
+5.81854 30.165
+6.40555 5.32332
+6.56062 43.9258
+6.68768 27.8808
+7.11295 11.0086
+7.39154 6.66904
+7.46437 10.6357
+7.76617 11.782
+7.83611 25.507
+7.95126 22.7657
+8.11536 26.2801
+8.21946 10.0641
+```
+
+Only two lines differ from Example 1:
+
+| line | values | meaning here |
+|---|---|---|
+| 2 | `0.49499 0.0000 1` | **Ngrid = 1: grid search** |
+| 7 | `0.05 0.1` | **Spar = 0.05 Å**, the step on a, b and c; **Sang = 0.1°**, the step on β |
+
+How the search runs: every combination of the free parameters, from their
+minimum to their maximum in steps of Spar or Sang, is tested:
+
+| parameter | values tested | number |
+|---|---|---|
+| a | 13.00, 13.05, …, 15.50 Å | 51 |
+| b | 4.80, 4.85, …, 5.80 Å | 21 |
+| c | 10.50, 10.55, …, 12.50 Å | 41 |
+| β | 112.0, 112.1, …, 113.5° | 16 |
+| | **51 × 21 × 41 × 16** | **702 576 grid points** |
+
+Grid points with a volume outside 600–1010 Å³ are skipped; α and γ stay at
+90°. Every grid point that indexes at least 16 peaks is refined by least
+squares, exactly as in the Monte Carlo search. The true cell therefore
+need not lie on a grid node: some node only has to fall close enough to it
+to index 16 peaks.
+
+```
+monoclinic GRID -- grid steps 0.05, 0.05, 0.05, 0.1
+   box: a 13-15.5  b 4.8-5.8  c 10.5-12.5  beta 112-113.5   V 600.0-1010.0 A^3
+   702.6k grid points
+   new best  Rp=0.0872  a=14.4563 b=5.4968 c=11.6113 beta=112.462  V=   852.66  P  unindexed=2
+   new best  Rp=0.0869  a=14.4563 b=5.4968 c=11.6113 beta=112.462  V=   852.66  P  unindexed=2
+   done: 701.7k trials, 49480 refinements, 0.8 s (848.3k/s), 8 new cell(s)
+
+ Best cells:
+   #  system        L        a         b         c      alpha    beta   gamma        V     Rp    Ind    M(N)  Score
+   1  monoclinic    P    14.4624    5.4955   11.6053  90.000 112.396  90.000    852.80  0.087 17/19    20.1   32.9
+```
+
+Result: the same cell, with the same uncertainties, as Example 1. The grid
+is deterministic: every run gives exactly the same result. Its cost is the
+number of grid points, the product of (range/step + 1) over the free
+parameters. Halving both steps (`0.025 0.05`) multiplies it by about 15;
+with `0.02 0.05` there are 126 × 51 × 101 × 31 = 20.1 million points
+(19 s), again with the same result. The first grid search after
+installing also takes some extra seconds to compile the grid code, once.
+
+> ⚠️ **Turning a Monte Carlo input into a grid input.** Change `Ngrid` to
+> 1 **and** replace the `Ntests Nruns` line by a `Spar Sang` line. If you
+> change only `Ngrid`, `90000000 1` is read as Spar = 9×10⁷ Å and
+> Sang = 1°: the grid has a single point per cell edge, and nothing is
+> found. pyMcMaille stops with a message when Spar or Sang cannot be grid
+> steps (allowed: 0 < Spar ≤ 2 Å, 0 < Sang ≤ 10°). It also stops when Ntests
+> or Nruns cannot be trial counts (whole numbers ≥ 1), which reveals a
+> missing or misplaced line.
+
+#### Both searches in one run
+
+With `Ngrid = 2` the Monte Carlo search runs first and the grid search
+second. The file needs **both** lines after the limits, grid steps first:
+
+```
+1.85
+0.49499  0.0000 2
+0 0 0 0 1 0
+0.1  3
+-2. 50. 600. 1010. 0.0075 0.2 0.35
+13.0 15.5 4.8 5.8 10.5 12.5 90. 90. 112.0 113.5 90. 90.
+! Spar Sang (grid steps) first
+0.05 0.1
+! then Ntests Nruns (Monte Carlo)
+90000000 1
+2.12127 2.905429071804
+…
+```
+
+#### Which search to choose
+
+| | Monte Carlo (`Ngrid = 0`) | grid search (`Ngrid = 1`) |
+|---|---|---|
+| explores | random trial cells in the box | every node of a regular grid in the box |
+| suited to | wide boxes and unknown cells, all systems | narrow boxes around an expected cell; cubic to orthorhombic, and monoclinic with small boxes |
+| cost | stops by itself when the same cell keeps coming back | fixed by the number of grid points, which grows fast with the box size and the number of free parameters |
+| repeated runs | random (`--seed` makes a run repeatable) | always the same result |
+| triclinic | yes | no |
+
+For a pressure series in the diamond anvil cell, once the cell is known at
+one pressure, a grid search in a narrow box around it is fast and
+exhaustive at the next pressures. In the results window, *Use as search
+limits* sets such a box around the selected cell (a margin in % on the
+lengths and in degrees on β). Then choose *Grid search (Ngrid 1)* in the
+*Mode* menu of the *Search setup* tab and press *Run*.
 
 ### Line by line reference
 
@@ -312,6 +515,13 @@ angles. Smaller steps are safer but slower. Suggested values: cubic
 search in triclinic: with Ngrid = 1 triclinic is skipped, with Ngrid = 2 it
 is searched by Monte Carlo only.
 
+Every grid point that indexes enough peaks is refined, so the grid does not
+have to hit the cell exactly. A step well below the size of the search box
+is enough. The number of grid points is printed when the grid search starts.
+
+A complete grid input is [Example 2](#example-2-grid-search); the warning
+under it describes the most common mistake.
+
 #### `Ntests  Nruns` (only when Ngrid = 0 or 2)
 
 - **Ntests**: the number of Monte Carlo trials in each run, for each
@@ -324,6 +534,7 @@ is searched by Monte Carlo only.
   manual gives ×50 per step, but the McMaille 4.00 program multiplies by 20,
   and pyMcMaille follows the program.
 - **Nruns**: the number of independent runs (at least 1).
+- Both must be whole numbers (`90000000`, `9e7` and `-1000` are fine).
 
 A run ends before Ntests trials when a refined cell has Rp < Rmin, when the
 same cell has been found more than 5 times (as in McMaille; change it with
@@ -531,7 +742,8 @@ Correlations between the parameters change σ(V) considerably, so use the
 reported σ(V). Do not recompute it from σ(a), σ(b), σ(c) and σ(β) with the
 independent-error formula (for monoclinic,
 (σV/V)² = (σa/a)² + (σb/b)² + (σc/c)² + (cot β · σβ)²). The report prints
-both numbers. For the annotated example above, with the zero refined:
+both numbers. For the examples of the input section (Monte Carlo and grid
+search give the same cell), with the zero refined:
 
 ```
      parameter            value       sigma   rel.sigma     95% interval (t = 2.18)      jackknife

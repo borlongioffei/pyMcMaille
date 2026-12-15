@@ -903,8 +903,10 @@ class ResultsWindow:
             spar=num('spar'), sang=num('sang'), pmin=-1.0, pmax=0.0, limits=lims,
             vmin=vmin, vmax=vmax, tth=tth, intensity=[base.raw_intensity[j] for j in inc],
             width=wid, warnings=[])
-        if not bb and ngrid in (0, 2) and inp.ntests <= 0:
-            raise ValueError('Ntests must be > 0')
+        if (not bb and ngrid in (1, 2)) or bbgrid:
+            inputfile.check_grid_steps(inp.spar, inp.sang, 1 if bb else ngrid)
+        if not bb and ngrid in (0, 2):
+            inputfile.check_mc_tests(ntests, num('nruns'), ngrid)
         return inp, inc
 
     # ======================================================================

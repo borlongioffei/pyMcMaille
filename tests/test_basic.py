@@ -214,3 +214,45 @@ def test_t95():
     assert t95(1) == pytest.approx(12.706)
     assert t95(35) == pytest.approx(2.030, abs=0.003)
     assert t95(10 ** 6) == pytest.approx(1.960, abs=0.001)
+
+
+@pytest.mark.parametrize('ngrid,line,hint', [
+    (1, '90000000 1', 'Ntests Nruns'),     # Monte Carlo line left in a grid input
+    (0, '0.02 0.05', 'Spar Sang'),         # grid line in a Monte Carlo input
+    (2, '0.02 0.05', 'line missing'),      # Ngrid 2 without the Ntests line
+])
+def test_wrong_control_line(tmp_path, ngrid, line, hint):
+    src = open(os.path.join(ROOT, 'examples', 'example_of_input.dat')).read().splitlines()
+    out = []
+    for ln in src:
+        if ln.startswith('0.49499'):
+            ln = '0.49499  0.0000 %d' % ngrid
+        elif ln.startswith('90000000'):
+            ln = line
+        out.append(ln)
+    p = tmp_path / 'bad.dat'
+    p.write_text('\n'.join(out) + '\n')
+    with pytest.raises(inputfile.InputError, match=hint):
+        inputfile.read_input(str(p))
+
+
+def test_grid_input_accepted(tmp_path):
+    src = open(os.path.join(ROOT, 'examples', 'example_of_input.dat')).read()
+    src = src.replace('0.49499  0.0000 0', '0.49499  0.0000 1').replace('90000000 1', '0.05 0.1')
+    p = tmp_path / 'grid.dat'
+    p.write_text(src)
+    inp = inputfile.read_input(str(p))
+    assert inp.ngrid == 1 and inp.spar == 0.05 and inp.sang == 0.1 and len(inp.tth) == 19
+
+
+def test_documented_examples():
+    """examples/monoclinic_mc.dat and monoclinic_grid.dat (README, input
+    section) differ only in Ngrid and in the line after the limits."""
+    mc = inputfile.read_input(os.path.join(ROOT, 'examples', 'monoclinic_mc.dat'))
+    gr = inputfile.read_input(os.path.join(ROOT, 'examples', 'monoclinic_grid.dat'))
+    assert (mc.ngrid, mc.ntests, mc.nruns) == (0, 90000000, 1)
+    assert (gr.ngrid, gr.spar, gr.sang) == (1, 0.05, 0.1)
+    for f in ('title', 'wavelength', 'zero', 'systems', 'w', 'nind', 'limits',
+              'vmin', 'vmax', 'rmin', 'rmax', 'tth', 'intensity'):
+        assert getattr(mc, f) == getattr(gr, f), f
+    assert len(mc.tth) == 19
