@@ -27,6 +27,7 @@ import traceback
 
 import numpy as np
 
+from . import __version__
 from . import analysis as A
 from . import crystal as C
 from . import inputfile
@@ -99,7 +100,7 @@ class ResultsWindow:
         self.included = [i < nused for i in range(n)]
 
         self.root = tk.Tk()
-        self.root.title('McMaille-Py  -  %s' % os.path.basename(res.inp.path))
+        self.root.title('McMaille %s  -  %s' % (__version__, os.path.basename(res.inp.path)))
         self.root.geometry('1500x930')
         self.root.protocol('WM_DELETE_WINDOW', self._on_close)
 
@@ -116,6 +117,7 @@ class ResultsWindow:
         self.btn_stop.pack(side=tk.LEFT, padx=4)
         ttk.Button(bar, text='Save .dat ...', command=self._on_save).pack(side=tk.LEFT, padx=4)
         ttk.Button(bar, text='Show report', command=self._on_report).pack(side=tk.LEFT, padx=4)
+        ttk.Button(bar, text='About', command=self._on_about).pack(side=tk.LEFT, padx=4)
         self.prog = ttk.Progressbar(bar, mode='indeterminate', length=140)
         self.prog.pack(side=tk.RIGHT)
         self.status = tk.StringVar(value='')
@@ -1011,6 +1013,37 @@ class ResultsWindow:
         with open(path, encoding='utf-8') as f:
             txt.insert('1.0', f.read())
         txt.configure(state='disabled')
+
+    def _on_about(self):
+        tk, ttk = self.tk, self.ttk
+        top = tk.Toplevel(self.root)
+        top.title('About McMaille %s' % __version__)
+        top.resizable(False, False)
+        f = ttk.Frame(top, padding=16)
+        f.pack(fill=tk.BOTH, expand=True)
+        ttk.Label(f, text='McMaille %s  (pyMcMaille)' % __version__,
+                  font=('TkDefaultFont', 13, 'bold')).pack(anchor='w')
+        ttk.Label(f, text='Powder pattern indexing by Monte Carlo and grid search',
+                  ).pack(anchor='w', pady=(0, 10))
+        ttk.Label(f, justify='left', text=(
+            'Python successor of McMaille 4.00, created by Armel Le Bail\n'
+            '(2002-2006). Original program, manual and test files:')).pack(anchor='w')
+        url = 'https://www.cristal.org/McMaille/McMaille-v4.html'
+        link = ttk.Label(f, text=url, foreground='#1a5fb4', cursor='hand2')
+        link.pack(anchor='w', pady=(0, 10))
+
+        def open_url(event=None):
+            import webbrowser
+            webbrowser.open(url)
+        link.bind('<Button-1>', open_url)
+        ttk.Label(f, justify='left', text=(
+            'If McMaille is useful in your work, please cite:\n'
+            'A. Le Bail, "Monte Carlo indexing with McMaille",\n'
+            'Powder Diffraction 19 (2004) 249-254.\n\n'
+            'Free software under the GNU General Public License,\n'
+            'version 3 or later.')).pack(anchor='w')
+        ttk.Button(f, text='Close', command=top.destroy).pack(anchor='e', pady=(12, 0))
+        top.transient(self.root)
 
     def _on_close(self):
         if self.searcher_box and self.worker is not None and self.worker.is_alive():

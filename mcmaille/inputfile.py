@@ -204,13 +204,26 @@ def read_input(path):
                 vals.append(_fnum(t))
         except ValueError:
             raise InputError('bad peak line: %r' % line.strip())
+        if inp.blackbox and len(toks) >= 6:
+            try:
+                [_fnum(t) for t in toks]
+            except ValueError:
+                pass
+            else:
+                raise InputError('%r looks like a line of the manual modes (symmetry '
+                                 'codes or limits); in black box mode, Ngrid 3, -3 or 4, '
+                                 'the peak list must follow the wavelength line directly'
+                                 % line.strip())
         while len(vals) < ncol:          # continue on the next record
             if rec.eof():
                 raise InputError('incomplete peak line: %r' % line.strip())
             more = [t for t in _SPLIT.split(rec.next_line().split('!')[0].strip()) if t]
             vals.extend(_fnum(t) for t in more[:ncol - len(vals)])
-        if vals[0] >= 180.0:
-            raise InputError('peak position >= 180 degrees: %r' % line.strip())
+        if not 0.0 < vals[0] < 180.0:
+            hint = ('  (in black box mode, Ngrid 3, -3 or 4, the peak list must '
+                    'follow the wavelength line directly)' if inp.blackbox else '')
+            raise InputError('peak position must be > 0 and < 180 degrees: %r%s'
+                             % (line.strip(), hint))
         pos.append(vals[0])
         inten.append(vals[1])
         wid.append(vals[2] if ncol == 3 else inp.w)

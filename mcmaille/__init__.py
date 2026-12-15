@@ -19,4 +19,4 @@
 """McMaille-Py: indexing of powder diffraction patterns by Monte Carlo and
 grid search -- a Python port of McMaille 4.00 by Armel Le Bail."""
 
-__version__ = '4.2.0'
+__version__ = '5.0'

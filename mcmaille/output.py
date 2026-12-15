@@ -77,9 +77,12 @@ def write_report(path, inp, prob, opts, plan_reports, ranked, best,
     L = []
     w = L.append
     w(LINE)
-    w(' McMaille-Py %s  --  powder pattern indexing by Monte Carlo and grid search'
+    w(' McMaille %s (pyMcMaille)  --  powder pattern indexing by Monte Carlo and grid search'
       % __version__)
-    w(' Python port of McMaille 4.00 by A. Le Bail (2002-2006)   |   GNU GPL v3 or later')
+    w(' Python successor of McMaille 4.00, created by Armel Le Bail (2002-2006)  |  GNU GPL v3+')
+    w(' Original program: https://www.cristal.org/McMaille/McMaille-v4.html')
+    w(' Please cite: A. Le Bail, "Monte Carlo indexing with McMaille",'
+      ' Powder Diffraction 19 (2004) 249-254')
     w(LINE)
     w(' Input file   : %s' % os.path.abspath(inp.path))
     w(' Title        : %s' % inp.title)
@@ -281,6 +284,9 @@ def write_report(path, inp, prob, opts, plan_reports, ranked, best,
     w(' As recommended for McMaille, check the highest-symmetry / smallest-volume cells with')
     w(' a high figure of merit that index all lines, then confirm by whole-pattern fitting')
     w(' (Le Bail or Pawley), starting from the holohedral space group of the lattice.')
+    w(LINE)
+    w(' McMaille: A. Le Bail, Powder Diffraction 19 (2004) 249-254.'
+      '  https://www.cristal.org/McMaille/McMaille-v4.html')
     w(LINE)
     _write(path, L)
 

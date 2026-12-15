@@ -1,5 +1,6 @@
 # pyMcMaille
 
+[![Version 5.0](https://img.shields.io/badge/McMaille-5.0-orange.svg)](#)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org)
 [![numba](https://img.shields.io/badge/accelerated%20with-numba-00A3E0.svg)](https://numba.pydata.org)
@@ -8,8 +9,9 @@ pyMcMaille finds the **unit cell of a crystal from the peak positions of its
 powder diffraction pattern** (powder pattern indexing), by Monte Carlo and
 grid search.
 
-It is a Python rewrite of [McMaille 4.00](http://www.cristal.org/McMaille/)
-by Armel Le Bail, built around a faster algorithm. It reads the **same
+pyMcMaille is **McMaille 5.0**: a Python rewrite of
+[McMaille 4.00](https://www.cristal.org/McMaille/McMaille-v4.html), created by **Armel Le Bail**, built
+around a faster algorithm. It reads the **same
 input files**. It writes a **readable report** and, at the end of the run,
 opens an **interactive window** where you compare the cells found with your
 pattern, change the peaks, the systems and the limits, and run again.
@@ -28,8 +30,14 @@ pattern, change the peaks, the systems and the limits, and run again.
   reflections of each cell found, links every peak to its hkl, and lets you
   edit the setup and rerun without touching the `.dat` file.
 
-> If pyMcMaille is useful in your work, please cite the original method:
-> **A. Le Bail, *Powder Diffraction* 19 (2004) 249–254.**
+> McMaille was created by **Armel Le Bail**.
+> If pyMcMaille is useful in your work, please cite the original paper:
+>
+> **A. Le Bail, "Monte Carlo indexing with McMaille", *Powder Diffraction*
+> 19 (2004) 249–254.** A copy is in this repository:
+> [`McMaille.pdf`](McMaille.pdf).
+>
+> Original program and documentation: <https://www.cristal.org/McMaille/McMaille-v4.html>
 
 ---
 
@@ -101,52 +109,298 @@ The complete output of this run is in [`examples/output/`](examples/output).
 
 ## Input file
 
-The format is that of McMaille 4.00. Lines starting with `!` are comments.
+The input is a plain text file `NAME.dat`, in the format of
+[McMaille 4.00](https://www.cristal.org/McMaille/McMaille-v4.html): any `.dat` file written for McMaille
+works unchanged. This section describes what the program actually does;
+where the original manual and the McMaille 4.00 program disagree, it
+follows the program and says so.
 
-### Black box mode (simplest)
+### General rules
+
+- **Comments**: a line whose first non-blank character is `!` is ignored.
+  Text after a `!` inside a line is ignored too (except in the title).
+  Blank lines are skipped.
+- **Title**: the first line that is not a comment is the title. It is
+  copied into the report and is never interpreted.
+- **Groups of numbers**: the following lines hold groups of numbers, in a
+  fixed order (see the table below). The value of `Ngrid` decides which
+  groups are present, and the sign of `Pmin` decides whether the limits
+  line is present. Numbers are separated by spaces or commas. Exponents can
+  be written `9e7` or `9D7`. A group may continue on the next line. Any
+  text after the last number of a group is ignored, so a line such as
+  `0.1  3   W, Nind` is valid.
+- **Peaks**: after the last group, every line is one peak, until the end of
+  the file.
+
+| Ngrid | process | groups after the `Wavelength Zero Ngrid` line |
+|---|---|---|
+| `0` | Monte Carlo | symmetry codes · `W Nind` · `Pmin … Rmaxref` · [12 limits] · `Ntests Nruns` · peaks |
+| `1` | grid search | symmetry codes · `W Nind` · `Pmin … Rmaxref` · [12 limits] · `Spar Sang` · peaks |
+| `2` | Monte Carlo, then grid search | symmetry codes · `W Nind` · `Pmin … Rmaxref` · [12 limits] · `Spar Sang` · `Ntests Nruns` · peaks |
+| `3` | black box, all seven crystal systems | peaks only |
+| `-3` | black box, without triclinic | peaks only |
+| `4` | black box + grid search | peaks only |
+
+The 12 limits are present only when `Pmin` is negative.
+
+### Annotated example
+
+A manual-mode Monte Carlo search, restricted to monoclinic cells:
 
 ```
-My compound                Title
-1.54056  0.0  -3           Wavelength, zero point, Ngrid
-11.180   345.              2theta (or d) and intensity, one peak per line
-12.217  1120.
-...
+1.85                                                    ← title
+0.49499  0.0000 0                                       ← Wavelength, Zero, Ngrid
+ 0 0 0 0 1 0                                            ← symmetry codes: cub hex/rho tet ort mon tri
+0.1  3                                                  ← W, Nind
+ -2. 50. 600. 1010. 0.0075 0.2 0.35                     ← Pmin, Pmax, Vmin, Vmax, Rmin, Rmax, Rmaxref
+ 13.0 15.5 4.8 5.8 10.5 12.5 90. 90. 112.0 113.5 90. 90.  ← limits (because Pmin < 0)
+90000000 1                                              ← Ntests, Nruns (because Ngrid = 0)
+2.12127 2.905429071804                                  ← 2θ (deg), intensity
+4.24117 15.3215
+4.46404 3.93522
+…                                                       (19 peaks in total)
+8.21946 10.0641
 ```
 
-| `Ngrid` | what is searched |
+What this file asks for:
+
+| line | values | meaning here |
+|---|---|---|
+| title | `1.85` | the pressure of this measurement, used as a label |
+| 2 | `0.49499 0.0000 0` | λ = 0.49499 Å (synchrotron), no zero correction, Monte Carlo search |
+| 3 | `0 0 0 0 1 0` | search monoclinic cells only |
+| 4 | `0.1 3` | during the search a calculated line within ±0.05° indexes a peak (±0.017° in the final hkl table); at most 3 of the 19 peaks may stay unindexed |
+| 5 | `-2. 50. 600. 1010. 0.0075 0.2 0.35` | `Pmin` < 0, so the next line gives individual limits and `Pmax` = 50 is **ignored**; cell volume 600–1010 Å³; stop if Rp < 0.0075; keep refined cells with Rp < 0.2; `Rmaxref` = 0.35 (not used, see below) |
+| 6 | `13.0 15.5 4.8 5.8 10.5 12.5 90. 90. 112.0 113.5 90. 90.` | a 13–15.5 Å, b 4.8–5.8 Å, c 10.5–12.5 Å, β 112–113.5°. The α and γ limits are ignored for a monoclinic search (both are 90°) |
+| 7 | `90000000 1` | at most 9×10⁷ Monte Carlo trials, in one run |
+| peaks | 19 lines | the second value (4.24117) is larger than the first, so the positions are read as 2θ in degrees |
+
+On this file pyMcMaille 5.0 finds a monoclinic P cell, a = 14.462 Å,
+b = 5.4955 Å, c = 11.605 Å, β = 112.40°, V = 852.8 Å³, which indexes 17 of
+the 19 peaks. The run stops after about 16 000 of the 9×10⁷ trials
+(0.5 s on 2 cores), because the same cell has been found more than 5 times
+(see `Ntests` below).
+
+### Line by line reference
+
+#### Title
+
+Any text, or an empty line. The line itself is required: the first line
+that is not a comment is always taken as the title.
+
+#### `Wavelength  Zero  Ngrid`
+
+- **Wavelength** (Å). Give a **negative** value for a verbose run: the sign
+  is removed, and the report also lists every cell proposal that was stored.
+  For Cu Kα data, strip Kα2 before peak hunting. If the first peak has
+  d > 30 Å (proteins, large cells), divide the wavelength by 10 and multiply
+  the cell parameters found by 10.
+- **Zero** (degrees 2θ). Added to every peak position before the search
+  (after the conversion of d spacings to 2θ). If your measured positions are
+  too high by 0.01°, enter `-0.01`. Independently of this value, pyMcMaille
+  refines a residual zero shift for each final cell (disable with
+  `--no-zero`).
+- **Ngrid**: the process, see the table above.
+
+#### Symmetry codes (manual modes)
+
+Six integers, in this order: cubic, hexagonal/rhombohedral, tetragonal,
+orthorhombic, monoclinic, triclinic. `0` = do not search, `1` = search.
+The second code selects the trigonal family:
+
+| 2nd code | searched |
 |---|---|
-| `3` | Monte Carlo on all crystal systems |
-| `-3` | same, without triclinic |
-| `4` | Monte Carlo on all systems + grid search |
+| `0` | none |
+| `1` | hexagonal / trigonal (P lattice, hexagonal axes) |
+| `2` | rhombohedral (R lattice, in hexagonal axes) |
+| `3` | both (pyMcMaille extension; McMaille 4.00 does not accept it) |
 
-In black box mode the first 20 peaks are used. The search limits are set
-automatically from the d spacings of the first lines, as in McMaille.
+The selected systems are searched in the order cubic, hexagonal,
+rhombohedral, tetragonal, orthorhombic, monoclinic, triclinic.
 
-### Manual mode
+#### `W  Nind` (manual modes)
+
+- **W** (degrees 2θ): full width of the columnar peak, the same at all
+  angles; it is the tolerated error on the peak positions. During the
+  search, a peak is indexed when a calculated line falls within ±W/2 of it,
+  and it contributes to Rp with the weight 1 − |Δ2θ|/(W/2). In the final
+  hkl table of the report, a peak counts as indexed only within the
+  stricter ±W/6. Use at least W = 2 × FWHM: typically 0.2–0.3° for
+  laboratory Cu Kα data and 0.05–0.15° for synchrotron data. A large W
+  finds cells more easily but produces many false proposals; too small a W
+  misses the true cell.
+  **Negative W**: each peak line then has a third number, the width of that
+  peak, and all widths are multiplied by −W (`-1` keeps them as given,
+  `-2` doubles them).
+- **Nind**: the largest number of peaks allowed to stay unindexed. A trial
+  cell is refined when it indexes at least N − Nind of the N peaks
+  (pyMcMaille also refines proposals that index a few peaks fewer, see
+  `--refine-margin`). A refined cell is kept only if at most Nind peaks
+  remain unindexed. A larger Nind tolerates impurity peaks, but the search
+  is slower and returns more false cells. 2–6 is usual for 20 peaks.
+
+#### `Pmin  Pmax  Vmin  Vmax  Rmin  Rmax  Rmaxref` (manual modes)
+
+- **Pmin, Pmax** (Å): range of all cell edges a, b, c. In this form the
+  angles range over 90–120° for the monoclinic β and 60–120° for the
+  triclinic α, β, γ. `Pmin` must be positive.
+- **Negative Pmin**: `Pmax` is ignored, and the next line gives the 12
+  individual limits (only the sign of `Pmin` matters).
+- **Vmin, Vmax** (Å³): range of the cell volume of the trial cells, for all
+  systems.
+- **Rmin**: the search stops as soon as a refined cell has Rp < Rmin. In the
+  manual modes this ends all searches. A **negative** Rmin never stops the
+  search early. Typical values: 0.01–0.15, up to 0.20 for poor data.
+- **Rmax**: a refined cell is kept when Rp < Rmax, Rp computed on the
+  indexed peaks only is below 0.15 (fixed), and at most Nind peaks are
+  unindexed. Typical value: 0.2 (up to 0.5).
+  **Negative Rmax**: |Rmax| is used, and it is lowered by 5% at a time,
+  down to about 0.20, when a system produces too many cells. Once more than
+  50 cells of a system have been kept (repeats included), each further
+  kept cell lowers Rmax while the ratio of trials to kept cells is below
+  100 (cubic), 1000 (hexagonal, rhombohedral, tetragonal), 10⁴
+  (orthorhombic) or 10⁵ (monoclinic, triclinic).
+  **Rmax > 0.5** enables the **two-phase mode**: the report then also lists
+  pairs of cells that together index all but at most 10 peaks. Use at least
+  30 peaks, a large Nind (about 18 for 30 peaks), Rmax ≈ 0.6 and limit the
+  search to the higher-symmetry systems.
+- **Rmaxref**: must be present, but it does not change the search. The
+  McMaille manual describes Rp < Rmaxref as a criterion for refining a trial
+  cell. In the McMaille 4.00 program, however, a trial cell is refined
+  whenever it indexes at least N − Nind peaks, and Rmaxref only sets the
+  "icode" label of the `.imp` file. pyMcMaille does the same: it reads the
+  value, prints it in the report and writes it back when it saves a `.dat`
+  file.
+
+#### 12 limits (only when `Pmin` < 0)
 
 ```
-Sr2Cr2O7                            Title
-1.54056 0.0 0                       Wavelength, Zeropoint, Ngrid (0 MC, 1 grid, 2 both)
-1 1 1 0 0 0                         Search in: cub  hex(1)/rho(2)  tet  ort  mon  tri
-0.16 6                              W (column width, deg), Nind (unindexed peaks allowed)
-3. 15. 200. 1500. 0.1 0.2 0.4       Pmin Pmax Vmin Vmax Rmin Rmax Rmaxref
-[a- a+ b- b+ c- c+ al- al+ be- be+ ga- ga+]   only if Pmin < 0
-[0.02 0.05]                         Spar Sang       (grid search only)
-[20000 1]                           Ntests Nruns    (Monte Carlo only)
-11.180   345.                       2theta (or d), intensity [, W if W < 0]
-...
+a_min a_max  b_min b_max  c_min c_max  alpha_min alpha_max  beta_min beta_max  gamma_min gamma_max
 ```
 
-All the McMaille conventions are kept:
+Lengths in Å, angles in degrees. Each crystal system uses only its free
+parameters; the other values must be present but are ignored:
 
-- d spacings are recognised from decreasing values;
-- a negative `W` means one width per peak (triplets 2θ, I, W);
-- a negative `Rmax` lowers Rmax dynamically when too many cells are kept;
-- a negative `Ntests` scales the number of tests per crystal system;
-- a negative wavelength gives a verbose run;
-- `Rmax > 0.5` enables the two-phase mode.
+| system | limits used |
+|---|---|
+| cubic | a |
+| hexagonal, rhombohedral (hexagonal axes) | a, c |
+| tetragonal | a, c |
+| orthorhombic | a, b, c |
+| monoclinic (unique axis b) | a, b, c, β |
+| triclinic | a, b, c, α, β, γ |
 
-See [`examples/example_of_input.dat`](examples/example_of_input.dat).
+The limits bound the trial cells. The refinement of a promising cell is not
+bound by them, so a final cell can lie slightly outside.
+
+#### `Spar  Sang` (only when Ngrid = 1 or 2)
+
+Grid steps: `Spar` in Å for the cell edges, `Sang` in degrees for the
+angles. Smaller steps are safer but slower. Suggested values: cubic
+0.005–0.01; hexagonal, rhombohedral, tetragonal 0.01–0.05; orthorhombic
+0.03–0.20; monoclinic 0.05–0.30 with `Sang` 0.05–0.20. There is no grid
+search in triclinic: with Ngrid = 1 triclinic is skipped, with Ngrid = 2 it
+is searched by Monte Carlo only.
+
+#### `Ntests  Nruns` (only when Ngrid = 0 or 2)
+
+- **Ntests**: the number of Monte Carlo trials in each run, for each
+  selected system. Orders of magnitude: cubic 500–1000, hexagonal and
+  tetragonal 10⁴–10⁵, orthorhombic 10⁶–10⁷, monoclinic 10⁷–10⁸, triclinic
+  10⁹ or more.
+  **Negative Ntests**: one value for all systems, scaled by symmetry:
+  |Ntests| in cubic, ×20 in hexagonal, rhombohedral and tetragonal, ×400 in
+  orthorhombic, ×8000 in monoclinic and ×160 000 in triclinic. The McMaille
+  manual gives ×50 per step, but the McMaille 4.00 program multiplies by 20,
+  and pyMcMaille follows the program.
+- **Nruns**: the number of independent runs (at least 1).
+
+A run ends before Ntests trials when a refined cell has Rp < Rmin, when the
+same cell has been found more than 5 times (as in McMaille; change it with
+`--nsol-stop`), at the `--time-limit`, with Ctrl-C, or with the **Stop**
+button of the results window. So Ntests is an upper limit.
+
+#### Peak lines
+
+One peak per line, until the end of the file:
+
+```
+position  intensity            (W > 0)
+position  intensity  width     (W < 0)
+```
+
+- **Position**: 2θ in degrees, in increasing order, or d in Å, in decreasing
+  order. The program decides from the first two peaks: if the second value
+  is smaller than the first, all values are d spacings. They are converted
+  to 2θ with the wavelength, so the wavelength is needed even for d input.
+  The zero point is then added. Positions must lie between 0 and 180°.
+- **Intensity**: any scale. The intensities weight Rp, so strong peaks
+  count more. You may lower the intensity of a few dominant peaks.
+- **Width** (only when W < 0): the width of the peak in degrees 2θ,
+  multiplied by −W.
+- **How many**: at least 3 (pyMcMaille), 12–20 recommended, at most 100. The
+  black box mode uses the first 20.
+- Positions must be **accurate** and, as far as possible, from a single
+  phase: remove the peaks of known impurities (Nind tolerates a few
+  unknown ones). In the results window you can exclude peaks and save the
+  file again: excluded peaks are written as `!` comment lines.
+
+### Black box mode
+
+A black box file has only the title, the `Wavelength Zero Ngrid` line with
+`Ngrid` = 3, -3 or 4, and the peaks (position, intensity):
+
+```
+1.85
+0.49499  0.0000 -3
+2.12127 2.905429071804
+4.24117 15.3215
+…
+```
+
+Do not leave the manual-mode lines in it: McMaille 4.00 would read them as
+peaks. pyMcMaille recognises them (the line of six symmetry codes gives
+them away) and stops with an error message. All the other parameters are
+fixed, as in McMaille 4.00:
+
+| parameter | value |
+|---|---|
+| W | 0.30 × λ / 1.54056 (0.096° for λ = 0.49499 Å) |
+| Nind | 3 |
+| Rmin, Rmax | 0.02, 0.15 |
+| Spar, Sang (Ngrid 4) | 0.02 Å, 0.05° |
+| peaks | the first 20 |
+
+The search limits and the number of trials come from d1, d2 and d3, the d
+spacings of the first three peaks plus 0.04 Å:
+
+| system | cell limits | volume (Å³) | trials |
+|---|---|---|---|
+| cubic | a from 0.9·d1 to 3.1·d1 | a range cubed | 0.5 per Å³ of that range (at most 10 000), 1 run |
+| hexagonal | a 2 to 2.1·d1, c 2 to 3.1·d1 (at most 30) | 8 to a²c (at most 4000) | 5 × Vmax, 10 runs |
+| rhombohedral | a 2 to 2.1·d1, c 2 to 6.1·d1 (at most 60) | 8 to a²c (at most 4000) | 5 × Vmax, 10 runs |
+| tetragonal | a 2 to 2.1·d1, c 2 to 4.1·d1 (at most 30) | 8 to a²c (at most 4000) | 5 × Vmax, 10 runs |
+| orthorhombic | a, b, c 2 to 2.1·d1, 2.1·d2, 2.1·d3 (at most 20) | shells of 500 up to abc (at most 3000) | 20 per Å³ of each shell, 10 runs |
+| monoclinic | a, b 2 to 2.1·d1, c 2 to 2.1·d2 (at most 20), β 90–120° | shells of 500 up to abc (at most 3000) | 200 per Å³ of each shell, 20 runs |
+| triclinic | a, b, c 2 to 1.5·d1, 1.5·d2, 1.5·d3 (at most 20), angles 60–120° | shells of 250 up to abc (at most 2000) | 4000 per Å³ of each shell, 20 runs |
+
+A cell with Rp < 0.02 ends the searches of its own system and of the
+systems of lower symmetry rank (cubic and rhombohedral 6, hexagonal and
+tetragonal 4, orthorhombic 2, monoclinic and triclinic 1). Systems of equal
+or higher rank are still searched: a hexagonal hit does not prevent the
+rhombohedral and tetragonal searches. The run also
+writes `NAME-new.dat`, a manual-mode file for a follow-up cubic search with
+wider limits, which you can edit for other systems.
+
+### Differences from McMaille 4.00 when reading
+
+- Comment lines may be indented (McMaille 4.00 recognises `!` only in the
+  first column).
+- The second symmetry code accepts `3` (hexagonal + rhombohedral).
+- Peaks given out of order are sorted, with a warning.
+- Positions outside 0–180°, fewer than 3 peaks, missing values and
+  manual-mode lines left in a black box file stop the program with a
+  message that names the problem.
 
 ## Output files
 
@@ -197,7 +451,8 @@ When the search ends, a window opens with the results (skip it with
   **Stop** ends it within a fraction of a second, keeping the cells found
   so far. *Save .dat* writes the current setup as a McMaille input file,
   with the excluded peaks commented out. *Show report* opens the report of
-  the last run.
+  the last run. *About* shows the credits, the link to the original
+  McMaille and the reference to cite.
 
 The window needs **tkinter** and **matplotlib**. matplotlib is installed with
 pyMcMaille. tkinter ships with most Python builds; on Debian/Ubuntu install it
@@ -333,12 +588,15 @@ pyMcMaille is free software: you can redistribute it and/or modify it under
 the terms of the **GNU General Public License, version 3** or (at your
 option) any later version. See [`LICENSE`](LICENSE).
 
-- **Original program**: McMaille 4.00, © 2002–2006 Armel Le Bail
-  ([cristal.org](http://www.cristal.org/McMaille/)). It was released under
+- **Original program**: McMaille 4.00, © 2002–2006 Armel Le Bail, the
+  creator of McMaille. Program, manual and test files:
+  <https://www.cristal.org/McMaille/McMaille-v4.html>. It was released under
   "the GNU General Public License as published by the Free Software
   Foundation" with no version number. By section 9 of GPL v2, the licensee
   may then choose any FSF version, and this derived work uses GPL v3 or
   later. The original copyright notice is kept in every source file.
-- **Reference**: A. Le Bail, *Powder Diffraction* **19** (2004) 249–254.
+- **Reference**: A. Le Bail, "Monte Carlo indexing with McMaille",
+  *Powder Diffraction* **19** (2004) 249–254
+  ([`McMaille.pdf`](McMaille.pdf) in this repository).
 - **Comparison of indexing programs**: J. Bergmann, A. Le Bail, R. Shirley
   and V. Zlokazov, *Z. Kristallogr.* **219** (2004) 783–790.

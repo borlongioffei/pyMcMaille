@@ -23,9 +23,11 @@ from . import search as S
 
 BANNER = """\
 ==============================================================================
- McMaille-Py %s - powder pattern indexing by Monte Carlo and grid search
- Python port of McMaille 4.00 (A. Le Bail).  GNU GPL v3 or later.
- If useful, please cite: A. Le Bail, Powder Diffraction 19 (2004) 249-254.
+ McMaille %s (pyMcMaille) - powder pattern indexing, Monte Carlo and grid
+ Python successor of McMaille 4.00, created by Armel Le Bail
+ (https://www.cristal.org/McMaille/McMaille-v4.html).  GNU GPL v3 or later.
+ Please cite: A. Le Bail, "Monte Carlo indexing with McMaille",
+              Powder Diffraction 19 (2004) 249-254.
 ==============================================================================""" % __version__
 
 

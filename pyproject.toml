@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mcmaille"
-version = "4.2.0"
-description = "Powder diffraction pattern indexing by Monte Carlo and grid search (Python port of McMaille 4.00 by A. Le Bail)"
+version = "5.0"
+description = "McMaille 5.0: powder diffraction pattern indexing by Monte Carlo and grid search (Python successor of McMaille 4.00 by A. Le Bail)"
 readme = "README.md"
 license = "GPL-3.0-or-later"
 license-files = ["LICENSE"]
@@ -26,6 +26,10 @@ dependencies = [
   "numba>=0.57",
   "matplotlib>=3.5",
 ]
+
+[project.urls]
+Homepage = "https://github.com/borlongioffei/pyMcMaille"
+"Original McMaille" = "https://www.cristal.org/McMaille/McMaille-v4.html"
 
 [project.optional-dependencies]
 test = ["pytest"]
