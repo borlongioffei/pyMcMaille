@@ -54,6 +54,7 @@ pattern, change the peaks, the systems and the limits, and run again.
 - [Differences from the FORTRAN McMaille](#differences-from-the-fortran-mcmaille)
 - [Tests](#tests)
 - [License and credits](#license-and-credits)
+- [Development and use at LENS](#development-and-use-at-lens)
 
 ---
 
@@ -600,3 +601,20 @@ option) any later version. See [`LICENSE`](LICENSE).
   ([`McMaille.pdf`](McMaille.pdf) in this repository).
 - **Comparison of indexing programs**: J. Bergmann, A. Le Bail, R. Shirley
   and V. Zlokazov, *Z. Kristallogr.* **219** (2004) 783–790.
+
+## Development and use at LENS
+
+This derived software, pyMcMaille (McMaille 5.0), is developed by
+[Samuele Fanetti](https://lens.unifi.it/aboutus/profile/samuele-fanetti)
+of the
+[High Pressure Chemistry and Physics](https://lens.unifi.it/research/photonic-materials/-/high-pressure-chemistry-and-physics)
+group at **LENS – European Laboratory for Non-Linear Spectroscopy**.
+
+It is used to index powder diffraction patterns measured **at high pressure
+in the diamond anvil cell**. The patterns are collected with a home-made
+diffractometer built in our laboratory, which combines:
+
+- a **Mo GeniX3D** X-ray microsource by
+  [Xenocs](https://www.xenocs.com/solutions/products/x-ray-components/);
+- a synchrotron-level detector, the
+  **[mar345](https://marxperts.com/products/detectors/mar345s.html)**.
