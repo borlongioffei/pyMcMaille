@@ -92,6 +92,11 @@ def parse_args(argv=None):
                    help='do not refine a zero shift in the final refinement')
     p.add_argument('--time-limit', type=float, default=0.0,
                    help='stop the searches after this many seconds and report')
+    p.add_argument('--auto', action='store_true',
+                   help='two-pass search: pass 1 with the input parameters (Rmin = -1, '
+                        'Rmax >= 0.35), then W, Nind and Rmax derived from the precision '
+                        'of the peak positions measured on the best cell, and pass 2 '
+                        '(see README, "Automatic choice")')
     p.add_argument('--no-gui', action='store_true',
                    help='do not open the results window at the end')
     p.add_argument('-q', '--quiet', action='store_true', help='less screen output')
@@ -173,13 +178,13 @@ def run_job(inp, opts, refine_zero=True, top=3, on_message=None,
                      time.time() - t0, [])
 
 
-def write_outputs(res, stem):
+def write_outputs(res, stem, auto=None):
     inp, prob = res.inp, res.prob
     two = two_phase_pairs(prob, res.ranked) if inp.rmax > 0.5 else None
     report = stem + '_report.txt'
     O.write_report(report, inp, prob, res.opts, res.searcher.reports, res.ranked,
                    res.best, res.elapsed, res.searcher.log,
-                   res.searcher.interrupted, res.store, two)
+                   res.searcher.interrupted, res.store, two, auto=auto)
     O.write_csv(stem + '_cells.csv', res.ranked)
     O.write_ckm(stem + '.ckm', res.ranked)
     res.files = [report, stem + '_cells.csv', stem + '.ckm']
@@ -206,6 +211,61 @@ def print_summary(res):
     for fn in res.files:
         print(' Output : %s' % fn)
     print(' Total time: %.1f s' % res.elapsed)
+
+
+def run_auto(inp, opts, stem, args):
+    """--auto: pass 1 with the input parameters, calibration, pass 2."""
+    import dataclasses
+    from . import auto as AU
+    say = (lambda *a: None) if args.quiet else print
+    if inp.rmax > 0.5:
+        sys.exit('--auto cannot be used in the two-phase mode (Rmax > 0.5).')
+    rz = not args.no_zero
+    inp1 = AU.first_pass_input(inp)
+    say('\n AUTO MODE - pass 1 of 2: input parameters with Rmin = -1, Rmax = %.2f'
+        % inp1.rmax)
+    res1 = run_job(inp1, opts, refine_zero=rz, top=args.top)
+    write_outputs(res1, stem + '_pass1')
+    best1 = res1.ranked[0] if res1.ranked else None
+    meas = AU.measure(res1.prob, best1) if best1 is not None else None
+    if meas is None:
+        say('\n AUTO MODE: no usable cell in pass 1, so the parameters cannot be '
+            'calibrated.\n The results of pass 1 are reported; see the README for '
+            'choosing W, Nind and Rmax by hand.')
+        write_outputs(res1, stem)
+        if not args.quiet:
+            print_summary(res1)
+        return res1
+    inp2, info = AU.second_pass_input(inp, res1.prob, meas)
+    info.update(rmax1=inp1.rmax, best1=AU.cell_line(best1),
+                pass1_report=os.path.basename(stem + '_pass1_report.txt'),
+                time1=res1.elapsed)
+    info['best2'] = '(pass 2 running)'
+    info['consistent'] = True
+    say('\n AUTO MODE - calibration on the best cell of pass 1:')
+    for line in AU.summary_lines(info)[:10]:
+        say(line)
+    say('\n AUTO MODE - pass 2 of 2')
+    opts2 = dataclasses.replace(opts, seed=None if opts.seed is None else opts.seed + 1)
+    res2 = run_job(inp2, opts2, refine_zero=rz, top=args.top)
+    best2 = res2.ranked[0] if res2.ranked else None
+    info.update(best2=AU.cell_line(best2), consistent=AU.same_lattice(best1, best2),
+                time2=res2.elapsed)
+    if not inp.blackbox:
+        newdat = stem + '-auto.dat'
+        inputfile.write_input(newdat, inp2, include=range(len(inp.tth)))
+        info['auto_dat'] = os.path.basename(newdat)
+    write_outputs(res2, stem, auto=info)
+    if 'auto_dat' in info:
+        res2.files.append(stem + '-auto.dat')
+    res2.files += res1.files
+    if not args.quiet:
+        print_summary(res2)
+        print(' AUTO MODE: ' + ('both passes give the same lattice' if info['consistent']
+                                else 'WARNING - the two passes give different cells; '
+                                     'compare the two reports')
+              + ' (pass 1 %.1f s, pass 2 %.1f s).' % (res1.elapsed, res2.elapsed))
+    return res2
 
 
 def main(argv=None):
@@ -251,10 +311,13 @@ def main(argv=None):
             print(' Compiling kernels (first run only, cached afterwards)...', flush=True)
     if not inp.systems:
         sys.exit('Nothing to do: no crystal system selected.')
-    res = run_job(inp, opts, refine_zero=not args.no_zero, top=args.top)
-    write_outputs(res, stem)
-    if not args.quiet:
-        print_summary(res)
+    if args.auto:
+        res = run_auto(inp, opts, stem, args)
+    else:
+        res = run_job(inp, opts, refine_zero=not args.no_zero, top=args.top)
+        write_outputs(res, stem)
+        if not args.quiet:
+            print_summary(res)
     if not args.no_gui:
         from . import gui
         ok, why = gui.available()

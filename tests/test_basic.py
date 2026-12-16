@@ -264,3 +264,43 @@ def test_icon_files():
     for name in ['icon.svg', 'icon.ico'] + ['icon_%d.png' % s for s in (16, 24, 32, 48, 64,
                                                                          128, 256)]:
         assert os.path.getsize(os.path.join(crystal.DATA_DIR, name)) > 0, name
+
+
+def test_auto_mode(tmp_path):
+    """--auto: pass 1, calibration, pass 2; reports, -auto.dat, same lattice."""
+    import shutil
+    src = os.path.join(ROOT, 'examples', 'monoclinic_mc.dat')
+    shutil.copy(src, tmp_path / 'mc.dat')
+    out = subprocess.run([sys.executable, '-m', 'mcmaille', 'mc', '--auto', '--no-gui',
+                          '--seed', '1', '-q'], cwd=tmp_path, capture_output=True, text=True,
+                         env=dict(os.environ, PYTHONPATH=ROOT))
+    assert out.returncode == 0, out.stderr
+    for f in ('mc_report.txt', 'mc_pass1_report.txt', 'mc-auto.dat', 'mc_cells.csv'):
+        assert (tmp_path / f).exists(), f
+    rep = (tmp_path / 'mc_report.txt').read_text()
+    assert 'AUTOMATIC PARAMETERS (--auto)' in rep
+    assert 'both passes give the same lattice' in rep
+    a = inputfile.read_input(str(tmp_path / 'mc-auto.dat'))
+    assert a.rmin == -1 and a.nruns >= 3 and 0.20 <= a.rmax <= 0.45
+    assert 0.06 < a.w < 0.14            # 16 x sigma_eff, sigma about 0.0056 deg
+
+
+def test_auto_measure_sigma():
+    """The precision measured on a cell recovers the noise of a simulated pattern."""
+    import dataclasses
+    import types
+    from mcmaille import auto
+    inp, cell, H = _mono_reflections()
+    tt0 = np.sort(C.two_theta(C.design_matrix(K.MONOCLINIC, H) @
+                              C.cell_to_gc(K.MONOCLINIC, cell), inp.wavelength))
+    rng = np.random.default_rng(7)
+    est = []
+    for _ in range(60):
+        tto = np.sort(tt0 + rng.normal(0, 0.004, len(tt0)))
+        x = dataclasses.replace(inp, tth=list(tto), intensity=[1.0] * len(tto),
+                                width=[0.1] * len(tto), nind=0)
+        prob = S.Problem(x)
+        sol = types.SimpleNamespace(sysid=K.MONOCLINIC, centring='P',
+                                    analysis=dict(cell=cell, zero=0.0, zero_refined=False))
+        est.append(auto.measure(prob, sol)['sigma'])
+    assert 0.0034 < np.mean(est) < 0.0046

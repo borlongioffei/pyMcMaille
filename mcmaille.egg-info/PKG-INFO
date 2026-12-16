@@ -25,6 +25,10 @@ Provides-Extra: test
 Requires-Dist: pytest; extra == "test"
 Dynamic: license-file
 
+<p align="center">
+  <img src="mcmaille/data/icon.svg" alt="pyMcMaille icon: powder diffraction rings around a unit cell" width="140">
+</p>
+
 # pyMcMaille
 
 **pyMcMaille (McMaille 5.0)** by **Samuele Fanetti** (LENS – European
@@ -82,6 +86,7 @@ pattern, change the peaks, the systems and the limits, and run again.
 - [Quick start](#quick-start)
 - [Input file](#input-file)
   - [Examples: Monte Carlo and grid search](#two-complete-examples-monte-carlo-and-grid-search)
+- [Choosing W, Nind, Rmin, Rmax and Rmaxref](#choosing-w-nind-rmin-rmax-and-rmaxref)
 - [Output files](#output-files)
 - [Results window](#results-window)
 - [Uncertainties of the refined cells](#uncertainties-of-the-refined-cells)
@@ -112,6 +117,11 @@ numba compiles the search kernels to machine code. The **first run takes about
 
 > Without numba the program still runs, but as pure Python it is far too
 > slow for real work.
+
+The program icon, powder diffraction rings around a unit cell, is in
+[`mcmaille/data/`](mcmaille/data) as `icon.svg`, as PNG files from
+`icon_16.png` to `icon_256.png`, and as `icon.ico` (Windows). The results
+window uses it, and you can use it for a desktop launcher or shortcut.
 
 ## Quick start
 
@@ -465,10 +475,12 @@ rhombohedral, tetragonal, orthorhombic, monoclinic, triclinic.
   search, a peak is indexed when a calculated line falls within ±W/2 of it,
   and it contributes to Rp with the weight 1 − |Δ2θ|/(W/2). In the final
   hkl table of the report, a peak counts as indexed only within the
-  stricter ±W/6. Use at least W = 2 × FWHM: typically 0.2–0.3° for
-  laboratory Cu Kα data and 0.05–0.15° for synchrotron data. A large W
-  finds cells more easily but produces many false proposals; too small a W
-  misses the true cell.
+  stricter ±W/6. **Choose W from the precision σ of your peak positions:
+  W ≈ 18–20 σ** (see
+  [Choosing W, Nind, Rmin, Rmax and Rmaxref](#choosing-w-nind-rmin-rmax-and-rmaxref)).
+  As a rough guide, this is typically 0.2–0.3° for laboratory Cu Kα data
+  and 0.05–0.15° for synchrotron data. Too small a W misses the true cell;
+  a much larger W produces many false proposals.
   **Negative W**: each peak line then has a third number, the width of that
   peak, and all widths are multiplied by −W (`-1` keeps them as given,
   `-2` doubles them).
@@ -490,10 +502,13 @@ rhombohedral, tetragonal, orthorhombic, monoclinic, triclinic.
   systems.
 - **Rmin**: the search stops as soon as a refined cell has Rp < Rmin. In the
   manual modes this ends all searches. A **negative** Rmin never stops the
-  search early. Typical values: 0.01–0.15, up to 0.20 for poor data.
+  search early, and is the safest choice when correctness comes first (see
+  [Choosing W, Nind, Rmin, Rmax and Rmaxref](#choosing-w-nind-rmin-rmax-and-rmaxref)).
 - **Rmax**: a refined cell is kept when Rp < Rmax, Rp computed on the
   indexed peaks only is below 0.15 (fixed), and at most Nind peaks are
-  unindexed. Typical value: 0.2 (up to 0.5).
+  unindexed. Choose it from the Rp expected for the correct cell,
+  Rp_true ≈ f_u + 1.6 σ/W: Rmax = Rp_true + 0.10 to 0.15, and at least 0.20
+  (see [Choosing W, Nind, Rmin, Rmax and Rmaxref](#choosing-w-nind-rmin-rmax-and-rmaxref)).
   **Negative Rmax**: |Rmax| is used, and it is lowered by 5% at a time,
   down to about 0.20, when a system produces too many cells. Once more than
   50 cells of a system have been kept (repeats included), each further
@@ -510,7 +525,7 @@ rhombohedral, tetragonal, orthorhombic, monoclinic, triclinic.
   whenever it indexes at least N − Nind peaks, and Rmaxref only sets the
   "icode" label of the `.imp` file. pyMcMaille does the same: it reads the
   value, prints it in the report and writes it back when it saves a `.dat`
-  file.
+  file. Any value works; 0.40 is a good default.
 
 #### 12 limits (only when `Pmin` < 0)
 
@@ -649,6 +664,155 @@ wider limits, which you can edit for other systems.
 - Positions outside 0–180°, fewer than 3 peaks, missing values and
   manual-mode lines left in a black box file stop the program with a
   message that names the problem.
+
+## Choosing W, Nind, Rmin, Rmax and Rmaxref
+
+> **This is the most important choice in an indexing run.** Rmin and Rmax
+> are values of the profile factor Rp, and Rp depends on the column width W
+> and on how precise your peak positions are. So do not copy "typical"
+> values: derive W, Rmax and Rmin from two numbers you can estimate, the
+> precision σ of your peak positions and the intensity fraction of the
+> peaks you cannot vouch for. That avoids the two ways a run can go wrong:
+> the correct cell is **rejected** (W or Rmax too small), or the search
+> **stops early on a wrong cell** (Rmin too large). The recipe below puts
+> correctness before speed.
+
+### What Rp measures
+
+For a trial cell, every observed peak is matched to the closest calculated
+reflection not already taken by another peak, within ±W/2:
+
+**Rp = [ Σ I(unindexed peaks) + Σ I · |Δ2θ| / (W/2) over the indexed peaks ] / Σ I(all peaks)**
+
+Rp therefore has two parts:
+
+- **f_u**: the fraction of the total intensity in peaks the cell cannot
+  index (impurities, gasket or pressure-medium lines, or a wrong cell).
+- **m**: the mean misfit of the indexed peaks in units of W/2, weighted by
+  intensity.
+
+**Rp = f_u + (1 − f_u) · m.** The program also uses **Rp2 = m**, the Rp of
+the indexed peaks alone, with a **fixed limit of 0.15** that cannot be
+changed. A cell whose indexed peaks are, on average, too far from the
+calculated lines is rejected whatever Rmax is.
+
+### What each parameter does
+
+| parameter | role | too small | too large | negative value |
+|---|---|---|---|---|
+| **W** | tolerance on peak positions (deg 2θ) | the correct cell has m > 0.15 and is rejected | many wrong cells index the peaks by chance: slower, more candidates to sort | the third column of the peak lines (individual widths) is used, multiplied by −W |
+| **Nind** | peaks allowed to stay unindexed | the correct cell is rejected if the pattern has more extra peaks than Nind | more wrong cells pass, slower | – |
+| **Rmax** | a refined cell is kept if Rp < Rmax (and m < 0.15, and ≤ Nind unindexed) | the correct cell is rejected: "No cell found" | more wrong cells stored: slower, **not less correct**, because the final ranking (Score, M(N)) sorts them | Rmax is lowered automatically during the run, to save time |
+| **Rmin** | the search **stops** when a refined cell has Rp < Rmin; in the manual modes this ends **all** remaining searches | never reached: the search runs to the end | a wrong cell with a low Rp can end the search early | never stop |
+| **Rmaxref** | none: it must be present, but McMaille 4.00 and pyMcMaille do not use it (see the [reference](#pmin--pmax--vmin--vmax--rmin--rmax--rmaxref-manual-modes)) | – | – | – |
+
+### The Rp of the correct cell
+
+For the correct cell, the misfits are just the random errors of the peak
+positions. If σ is their rms value (deg 2θ), the mean |Δ2θ| is about 0.8σ,
+so
+
+**m ≈ 1.6 σ / W**  and  **Rp_true ≈ f_u + 1.6 σ / W**.
+
+- A **zero-point error** z adds to every misfit, because the search does not
+  refine the zero point (only the final refinement does): use σ + 1.25|z|
+  in place of σ.
+- During the search each promising cell is refined inside the window, so
+  the Rp the search reports is somewhat lower than this estimate. The
+  formula is a cautious upper estimate, which is the right side to err on
+  when choosing Rmax.
+
+The relation was checked on a 26-peak triclinic experimental pattern
+(λ = 0.409447 Å, σ = 0.005° from the residuals of the correct cell). The
+same pattern was searched with four widths, with Rmin = −1 and Rmax = 0.40
+(Rp and m are given for the correct cell; times on 2 cores):
+
+| W | W/σ | m predicted | m of the correct cell | its Rp | Rp reported by the search | cells stored | search time |
+|---|---|---|---|---|---|---|---|
+| 0.04° | 8 | 0.20 | 0.207 | 0.219 | 0.114 | 1 | 137 s |
+| 0.06° | 12 | 0.13 | 0.143 | 0.149 | 0.079 | 13 | 44 s |
+| 0.09° | 18 | 0.089 | 0.095 | 0.102 | 0.057 | 341 | 52 s |
+| 0.12° | 24 | 0.067 | 0.072 | 0.078 | 0.047 | 3430 | 114 s |
+
+"m of the correct cell" and "its Rp" are computed for the final cell as it
+is, without the refinement inside the window that the search applies to
+every promising cell. That refinement explains the lower Rp the search
+reports.
+
+The correct cell ranked first in all four runs, and the measured m follows
+1.6 σ/W closely. At W = 0.06° the correct cell's m (0.143) is already close
+to the 0.15 limit before refinement. At W = 0.04° (8σ) it is above the
+limit: the search found the cell only once, after refining it inside the
+window. It also took three times longer, because a run ends early only when
+the same cell keeps coming back. The narrower W is relative to σ, the more
+the success depends on that refinement. At W = 0.12° (24σ) the correct cell
+is safe, but ten times more wrong cells have to be stored and sorted.
+
+The monoclinic [Example 1](#example-1-monte-carlo-search) follows the
+recipe: σ = 0.0048°, W = 0.1° = 21σ, two unindexed peaks with 3.2 % of the
+intensity. It predicts Rp_true = 0.032 + 1.6 × 0.0048 / 0.1 = 0.109; the
+correct cell has 0.099, and the search reports 0.087.
+
+### Recipe (correctness first)
+
+1. **Estimate σ**, the precision of your peak positions in degrees 2θ.
+   Take it from your peak fitting, or from a first run: the report gives
+   `sigma(2theta)` for every refined cell. Add 1.25|z| if the zero point is
+   not calibrated.
+2. **Set W ≈ 18–20 σ.** The correct cell then has m ≈ 0.08–0.09 even
+   before any refinement, well below the 0.15 limit, also when a few peaks
+   are worse than average. Much
+   larger widths (above about 25σ) multiply the wrong candidates and the
+   time without making the result more correct. With individual widths
+   (W < 0), apply the same rule to each peak: Wᵢ ≈ 18–20 σᵢ.
+3. **Set Nind** to the number of peaks you cannot vouch for (gasket,
+   pressure medium, diamond, other phases), plus 1. Estimate their
+   intensity fraction f_u.
+4. **Predict Rp_true = f_u + 1.6 σ / W** and set
+   **Rmax = Rp_true + 0.10 to 0.15, and at least 0.20.** Use a positive
+   value: a negative Rmax lowers itself during the run to save time.
+5. **Set Rmin = −1** (never stop early). A wrong cell, especially a
+   low-symmetry cell or a supercell with many reflections, can reach a low
+   Rp by chance, and stopping on it would also cancel the remaining
+   searches. If you prefer speed, use Rmin ≈ Rp_true / 2.
+6. **Set Rmaxref = 0.40.** It has no effect.
+7. **Repeat the search** with `Nruns` ≥ 3: the correct cell should come
+   back in every run.
+8. **Check the result** (see below), and if σ from the report differs much
+   from your estimate, adjust W and Rmax and run again.
+
+### Checking the result
+
+The correct cell usually shows all of these:
+
+- its Rp is close to or below the predicted Rp_true, and its m is close to
+  1.6 σ/W;
+- the unindexed peaks are ones you can explain (impurities, gasket, medium);
+- its Score is clearly ahead of the second cell, with M(20) above about
+  10–20 (on the triclinic pattern above: Score 26.8 against 11.7 for the
+  next cell);
+- it comes back in every run.
+
+A best Rp much **higher** than predicted means extra peaks or a wrong cell.
+A best Rp much **lower** than predicted means σ was overestimated: W can
+then be reduced.
+
+### Worked example
+
+For the triclinic pattern above (σ = 0.005°, zero point calibrated, two weak
+extra peaks with about 1 % of the intensity, triclinic search):
+
+- W = 18–20 σ = 0.09–0.10° → **W = 0.09**;
+- **Nind = 3**;
+- Rp_true ≈ 0.01 + 1.6 × 0.005 / 0.09 ≈ 0.10 → **Rmax = 0.25**;
+- **Rmin = −1**, **Rmaxref = 0.40**, **Nruns = 3**.
+
+```
+0.09  3
+ -2. 50. 100. 250. -1 0.25 0.40
+ 6. 8. 3. 5. 6. 8. 70. 100. 90. 115. 80. 100.
+100000000 3
+```
 
 ## Output files
 

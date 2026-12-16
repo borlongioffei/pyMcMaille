@@ -8,7 +8,7 @@
 ====================================================================================================
  Input file   : /home/claude/mcmaille-py/examples/example_of_input.dat
  Title        : 1.85
- Date         : 2026-12-15 10:04:43        total time 0.4 s
+ Date         : 2026-12-16 13:16:02        total time 0.4 s
  Wavelength   : 0.49499 A        zero point added to the data : 0.0000 deg
  Mode         : Monte Carlo (Ngrid 0)
  Column width : W = 0.1000 deg      max. unindexed peaks Nind = 3
@@ -22,8 +22,8 @@
      17/19 peaks indexed, M(17)=17.4, F(17)=117.6, Score=30.2
   2. monoclinic   P  a=14.450(17) b=5.490(6) c=11.598(13)  al=90 be=112.42(5) ga=90  V=851(3)
      17/19 peaks indexed, M(17)=16.4, F(17)=110.9, Score=27.8
-  3. monoclinic   P  a=14.42(3) b=5.501(9) c=11.561(17)  al=90 be=112.13(6) ga=90  V=850(4)
-     17/19 peaks indexed, M(17)=13.3, F(17)=90.7, Score=22.5
+  3. monoclinic   P  a=14.412(18) b=5.508(6) c=11.553(11)  al=90 be=112.06(5) ga=90  V=850(2)
+     15/19 peaks indexed, M(15)=20.3, F(15)=124.3, Score=22.5
 
  OBSERVED PEAKS (19)
     #    2theta      d(A)      I(rel)    W
@@ -150,47 +150,47 @@
  SOLUTION 3  (rank 3)
 ====================================================================================================
   crystal system : monoclinic    lattice : P      holohedral space group : P 1 2/m 1 (No. 10)
-  a = 14.42(3)       b = 5.501(9)       c = 11.561(17)     A
-  alpha = 90         beta = 112.13(6)  gamma = 90         deg     V = 850(4) A^3
-  zero shift (refined, added to 2theta) : 0.006(9) deg
-  indexed peaks : 17 / 19  (tolerance W/6)   17 / 19 with the full column width
-  M(17) = 13.3    F(17) = 90.7 (0.0054, 35)    Rp = 0.1272    Score = 22.47    found 34 time(s)
-  rms 2theta residual : 0.0089 deg     found by: monoclinic MC
+  a = 14.412(18)     b = 5.508(6)       c = 11.553(11)     A
+  alpha = 90         beta = 112.06(5)  gamma = 90         deg     V = 850(2) A^3
+  zero shift (refined, added to 2theta) : 0.005(6) deg
+  indexed peaks : 15 / 19  (tolerance W/6)   17 / 19 with the full column width
+  M(15) = 20.3    F(15) = 124.3 (0.0034, 35)    Rp = 0.1272    Score = 22.47    found 34 time(s)
+  rms 2theta residual : 0.0057 deg     found by: monoclinic MC
 
-  UNCERTAINTIES  (least squares on 2theta: 17 peaks, 5 parameters, 12 degrees of freedom,
-                  sigma(2theta) = 0.0089 deg estimated from the residuals)
-     parameter            value       sigma   rel.sigma     95% interval (t = 2.18)      jackknife
-     a (A)              14.423       0.027    0.189 %         14.363 .. 14.482         0.042
-     b (A)              5.5007      0.0088    0.160 %         5.4815 .. 5.5198         0.0073
-     c (A)              11.561       0.017    0.146 %         11.525 .. 11.598         0.030
-     beta (deg)        112.127       0.065    0.058 %        111.987 .. 112.268        0.16
-     V (A^3)             849.7         3.7    0.433 %          841.6 .. 857.7          4.2
-     zero (deg)         0.0060      0.0095        -          -0.0147 .. 0.0266         0.0097
-  sigma(V) = 3.68 A^3 (0.433 %) is propagated from the full covariance matrix, correlations included;
-  with independent errors on the cell parameters it would be 2.47 A^3.
-  largest correlations: c-zero -0.87, b-zero -0.84, a-zero -0.84, a-c +0.72, b-c +0.66
-  most influential peak: #18 (3 0 -3): leaving it out changes V by +3.59 A^3 (1.0 sigma)
+  UNCERTAINTIES  (least squares on 2theta: 15 peaks, 5 parameters, 10 degrees of freedom,
+                  sigma(2theta) = 0.0057 deg estimated from the residuals)
+     parameter            value       sigma   rel.sigma     95% interval (t = 2.23)      jackknife
+     a (A)              14.412       0.018    0.125 %         14.372 .. 14.452         0.026
+     b (A)              5.5081      0.0060    0.109 %         5.4947 .. 5.5215         0.0055
+     c (A)              11.553       0.011    0.097 %         11.528 .. 11.577         0.018
+     beta (deg)        112.055       0.046    0.041 %        111.952 .. 112.158        0.12
+     V (A^3)             850.0         2.4    0.287 %          844.6 .. 855.4          2.0
+     zero (deg)         0.0053      0.0064        -          -0.0090 .. 0.0196         0.0038
+  sigma(V) = 2.44 A^3 (0.287 %) is propagated from the full covariance matrix, correlations included;
+  with independent errors on the cell parameters it would be 1.65 A^3.
+  largest correlations: c-zero -0.85, a-zero -0.83, b-zero -0.82, a-c +0.73, b-c +0.59
+  most influential peak: #18 (3 0 -3): leaving it out changes V by +1.58 A^3 (0.6 sigma)
 
      #   h   k   l    2th(obs)  2th(calc)    delta     d(obs)    d(calc)   I(rel)  note
-     1   1   0   0     2.1236     2.1228    0.0008    13.3557    13.3606      5.2  
-     2   2   0   0     4.2460     4.2464   -0.0004     6.6810     6.6803     32.2  
-     3   2   0   0     4.4692     4.2464    0.2227     6.3475     6.6803      8.4  NOT INDEXED (nearest line shown)
-     4   0   1   0     5.2256     5.1576    0.0680     5.4291     5.5007     12.6  NOT INDEXED (nearest line shown)
-     5   0   0   2     5.2982     5.2981    0.0001     5.3548     5.3550      7.9  
-     6   2   0  -2     5.3858     5.3997   -0.0138     5.2678     5.2543     11.6  
-     7   1   1   0     5.5939     5.5780    0.0159     5.0720     5.0864      7.8  
-     8   1   1  -1     5.8224     5.8220    0.0004     4.8731     4.8734     66.3  
-     9   1   0   2     6.4090     6.4084    0.0006     4.4275     4.4279     12.9  
-    10   2   1  -1     6.5643     6.5725   -0.0082     4.3228     4.3174    100.0  also (3 0 -2)
-    11   2   1   0     6.6916     6.6827    0.0089     4.2407     4.2464     63.5  
-    12   1   1  -2     7.1169     7.1228   -0.0059     3.9875     3.9842     26.5  
-    13   0   1   2     7.3950     7.3965   -0.0015     3.8378     3.8370     17.0  
-    14   2   1  -2     7.4675     7.4698   -0.0023     3.8006     3.7994     23.6  also (2 0 -3)
-    15   3   0   1     7.7696     7.7693    0.0003     3.6530     3.6532     28.6  also (2 1 1)
-    16   3   1  -1     7.8391     7.8448   -0.0058     3.6207     3.6180     54.0  
-    17   0   0   3     7.9546     7.9506    0.0040     3.5682     3.5700     54.7  also (2 0 2)
-    18   3   0  -3     8.1178     8.1033    0.0145     3.4966     3.5028     61.0  
-    19   1   1   2     8.2219     8.2295   -0.0076     3.4524     3.4492     26.6  
+     1   1   0   0     2.1230     2.1233   -0.0003    13.3599    13.3577      5.2  
+     2   2   0   0     4.2453     4.2473   -0.0020     6.6820     6.6788     32.2  
+     3   2   0   0     4.4685     4.2473    0.2211     6.3485     6.6788      8.4  NOT INDEXED (nearest line shown)
+     4   0   1   0     5.2250     5.1507    0.0743     5.4298     5.5081     12.6  NOT INDEXED (nearest line shown)
+     5   0   0   2     5.2975     5.2994   -0.0019     5.3555     5.3536      7.9  
+     6   2   0  -2     5.3852     5.4059   -0.0207     5.2684     5.2483     11.6  NOT INDEXED (nearest line shown)
+     7   1   1   0     5.5932     5.5717    0.0215     5.0726     5.0922      7.8  NOT INDEXED (nearest line shown)
+     8   1   1  -1     5.8218     5.8173    0.0045     4.8736     4.8774     66.3  
+     9   1   0   2     6.4084     6.4079    0.0004     4.4279     4.4282     12.9  
+    10   2   1  -1     6.5637     6.5696   -0.0059     4.3232     4.3194    100.0  
+    11   2   1   0     6.6909     6.6778    0.0131     4.2411     4.2494     63.5  
+    12   1   1  -2     7.1163     7.1205   -0.0042     3.9879     3.9855     26.5  
+    13   0   1   2     7.3943     7.3926    0.0017     3.8381     3.8390     17.0  
+    14   2   1  -2     7.4668     7.4694   -0.0026     3.8009     3.7996     23.6  also (2 0 -3)
+    15   3   0   1     7.7689     7.7685    0.0004     3.6533     3.6535     28.6  also (2 1 1)
+    16   3   1  -1     7.8384     7.8437   -0.0053     3.6210     3.6186     54.0  
+    17   0   0   3     7.9540     7.9527    0.0013     3.5685     3.5691     54.7  also (2 0 2)
+    18   3   0  -3     8.1171     8.1126    0.0046     3.4969     3.4988     61.0  
+    19   1   1   2     8.2212     8.2247   -0.0035     3.4527     3.4512     26.6  
 
 ====================================================================================================
  RANKED LIST OF CELL PROPOSALS (best 4 of 4)
@@ -202,7 +202,7 @@
   # system       L      a         b         c        alpha    beta    gamma       V       Rp   Ind   M(N)    F(N)   Score Nsol  note
   1 monoclinic   P   14.4733    5.5006   11.6037   90.000  112.343   90.000    854.43  0.095 17/19   17.4   117.6   30.23  326  
   2 monoclinic   P   14.4504    5.4900   11.5976   90.000  112.421   90.000    850.52  0.103 17/19   16.4   110.9   27.75   17  
-  3 monoclinic   P   14.4228    5.5007   11.5614   90.000  112.127   90.000    849.67  0.127 17/19   13.3    90.7   22.47   34  
+  3 monoclinic   P   14.4123    5.5081   11.5525   90.000  112.055   90.000    849.98  0.127 15/19   20.3   124.3   22.47   34  
   4 monoclinic   P   14.3428    5.4878   11.5335   90.000  112.197   90.000    840.53  0.163 15/19   16.9    88.7   17.50    1  
 
   Rp    : McMaille profile factor with the full column width W, on all peaks (best of
