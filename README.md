@@ -695,7 +695,7 @@ so
   formula is a cautious upper estimate, which is the right side to err on
   when choosing Rmax.
 
-The relation was checked on a 26-peak triclinic pattern of methanol
+The relation was checked on a 26-peak triclinic experimental pattern
 (λ = 0.409447 Å, σ = 0.005° from the residuals of the correct cell). The
 same pattern was searched with four widths, with Rmin = −1 and Rmax = 0.40
 (Rp and m are given for the correct cell; times on 2 cores):
@@ -762,8 +762,8 @@ The correct cell usually shows all of these:
   1.6 σ/W;
 - the unindexed peaks are ones you can explain (impurities, gasket, medium);
 - its Score is clearly ahead of the second cell, with M(20) above about
-  10–20 (on the methanol pattern: Score 26.8 against 11.7 for the next
-  cell);
+  10–20 (on the triclinic pattern above: Score 26.8 against 11.7 for the
+  next cell);
 - it comes back in every run.
 
 A best Rp much **higher** than predicted means extra peaks or a wrong cell.
@@ -772,7 +772,7 @@ then be reduced.
 
 ### Worked example
 
-For the methanol pattern above (σ = 0.005°, zero point calibrated, two weak
+For the triclinic pattern above (σ = 0.005°, zero point calibrated, two weak
 extra peaks with about 1 % of the intensity, triclinic search):
 
 - W = 18–20 σ = 0.09–0.10° → **W = 0.09**;

@@ -101,7 +101,8 @@ class ResultsWindow:
         nused = len(res.inp.tth)
         self.included = [i < nused for i in range(n)]
 
-        self.root = tk.Tk()
+        self.root = tk.Tk(className='pyMcMaille')
+        self._icons = self._set_icon()
         self.root.title('pyMcMaille %s  by %s  -  %s' % (__version__, AUTHOR,
                                                    os.path.basename(res.inp.path)))
         self.root.geometry('1500x930')
@@ -166,6 +167,23 @@ class ResultsWindow:
 
     def mainloop(self):
         self.root.mainloop()
+
+    def _set_icon(self):
+        """Window icon (title bar, taskbar, dialogs) from mcmaille/data."""
+        import tkinter as tk
+        icons = []
+        for size in (256, 128, 64, 48, 32, 16):
+            path = os.path.join(C.DATA_DIR, 'icon_%d.png' % size)
+            try:
+                icons.append(tk.PhotoImage(master=self.root, file=path))
+            except Exception:
+                pass
+        if icons:
+            try:
+                self.root.iconphoto(True, *icons)
+            except Exception:
+                pass
+        return icons
 
     # ======================================================================
     #  Tab 1: cell selector, cell editor, peak list
@@ -1045,6 +1063,9 @@ class ResultsWindow:
             lab.bind('<Button-1>', lambda e: webbrowser.open(url))
             lab.pack(anchor='w', pady=(0, 10))
 
+        logo = next((im for im in self._icons if im.width() == 64), None)
+        if logo is not None:
+            ttk.Label(f, image=logo).pack(anchor='w', pady=(0, 8))
         ttk.Label(f, text=FULL_NAME, font=('TkDefaultFont', 13, 'bold')).pack(anchor='w')
         ttk.Label(f, text='Powder pattern indexing by Monte Carlo and grid search'
                   ).pack(anchor='w', pady=(0, 10))

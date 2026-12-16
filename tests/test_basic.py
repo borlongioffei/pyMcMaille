@@ -139,6 +139,7 @@ def test_results_window(tmp_path):
     try:
         w.root.update()
         assert len(w.cells) >= 1
+        assert len(w._icons) == 6          # window icon loaded from mcmaille/data
         # peak <-> reflection linking
         w.tree.selection_set('4')
         w.root.update()
@@ -256,3 +257,10 @@ def test_documented_examples():
               'vmin', 'vmax', 'rmin', 'rmax', 'tth', 'intensity'):
         assert getattr(mc, f) == getattr(gr, f), f
     assert len(mc.tth) == 19
+
+
+def test_icon_files():
+    from mcmaille import crystal
+    for name in ['icon.svg', 'icon.ico'] + ['icon_%d.png' % s for s in (16, 24, 32, 48, 64,
+                                                                         128, 256)]:
+        assert os.path.getsize(os.path.join(crystal.DATA_DIR, name)) > 0, name

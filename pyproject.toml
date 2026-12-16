@@ -46,4 +46,4 @@ mcmaille = "mcmaille.cli:main"
 packages = ["mcmaille"]
 
 [tool.setuptools.package-data]
-mcmaille = ["data/*.hkl"]
+mcmaille = ["data/*.hkl", "data/icon.svg", "data/icon_*.png", "data/icon.ico"]
