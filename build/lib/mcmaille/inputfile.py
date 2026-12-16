@@ -183,12 +183,14 @@ def read_input(path):
             inp.rmax = -inp.rmax
         if ngrid in (1, 2):
             inp.spar, inp.sang = rec.values(2, 'Spar, Sang')
+            check_grid_steps(inp.spar, inp.sang, ngrid)
         if ngrid in (0, 2):
             t, nr = rec.values(2, 'Ntests, Nruns')
+            check_mc_tests(t, nr, ngrid)
             if t < 0:
                 inp.ntests_scaled = True
                 t = -t
-            inp.ntests, inp.nruns = t, max(1, int(round(nr)))
+            inp.ntests, inp.nruns = t, int(round(nr))
 
     # ---- peak list ----
     ncol = 3 if inp.w < 0 else 2
@@ -264,6 +266,35 @@ def read_input(path):
     inp.tth, inp.intensity, inp.width = pos, inten, wid
     inp.systems = systems_from_codes(inp)
     return inp
+
+
+_LINE_ORDER = {0: '"Ntests Nruns"', 1: '"Spar Sang"',
+               2: '"Spar Sang" and then "Ntests Nruns"'}
+
+
+def check_grid_steps(spar, sang, ngrid=1):
+    """Spar (A) and Sang (deg) must be plausible grid steps."""
+    if 0.0 < spar <= 2.0 and 0.0 < sang <= 10.0:
+        return
+    raise InputError(
+        'Spar = %g A and Sang = %g deg are not grid steps (usual values: Spar 0.01-0.3 A, '
+        'Sang 0.05-0.2 deg; limits: 0 < Spar <= 2, 0 < Sang <= 10).  With Ngrid = %d the '
+        'line after the limits must be %s - is this the "Ntests Nruns" line of a Monte '
+        'Carlo input?' % (spar, sang, ngrid, _LINE_ORDER[ngrid]))
+
+
+def check_mc_tests(ntests, nruns, ngrid=0):
+    """Ntests and Nruns must be whole numbers, |Ntests| >= 1, Nruns >= 1."""
+    ok = (abs(ntests) >= 1 and abs(ntests - round(ntests)) < 1e-6 and nruns >= 1
+          and abs(nruns - round(nruns)) < 1e-6)
+    if ok:
+        return
+    hint = (' - is this the "Spar Sang" line of a grid search input?' if abs(ntests) < 1
+            else ' - is a line missing, so that a peak was read instead?')
+    raise InputError(
+        'Ntests = %g and Nruns = %g: both must be whole numbers, |Ntests| >= 1 and '
+        'Nruns >= 1.  With Ngrid = %d the line after the limits must be %s%s'
+        % (ntests, nruns, ngrid, _LINE_ORDER[ngrid], hint))
 
 
 def systems_from_codes(inp):
