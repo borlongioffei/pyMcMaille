@@ -87,6 +87,7 @@ pattern, change the peaks, the systems and the limits, and run again.
 - [Input file](#input-file)
   - [Examples: Monte Carlo and grid search](#two-complete-examples-monte-carlo-and-grid-search)
 - [Choosing W, Nind, Rmin, Rmax and Rmaxref](#choosing-w-nind-rmin-rmax-and-rmaxref)
+  - [Automatic choice: `--auto`](#automatic-choice---auto)
 - [Output files](#output-files)
 - [Results window](#results-window)
 - [Uncertainties of the refined cells](#uncertainties-of-the-refined-cells)
@@ -133,6 +134,9 @@ python -m mcmaille examples/example_of_input
 # the two documented examples of the input section:
 mcmaille examples/monoclinic_mc         # Monte Carlo search
 mcmaille examples/monoclinic_grid       # grid search
+
+# two-pass search with W, Nind and Rmax derived from the data:
+mcmaille examples/monoclinic_mc --auto
 ```
 
 If you give no file name, the program asks for one, as McMaille did. Press
@@ -476,11 +480,12 @@ rhombohedral, tetragonal, orthorhombic, monoclinic, triclinic.
   and it contributes to Rp with the weight 1 − |Δ2θ|/(W/2). In the final
   hkl table of the report, a peak counts as indexed only within the
   stricter ±W/6. **Choose W from the precision σ of your peak positions:
-  W ≈ 18–20 σ** (see
+  W ≈ 16–20 σ** (see
   [Choosing W, Nind, Rmin, Rmax and Rmaxref](#choosing-w-nind-rmin-rmax-and-rmaxref)).
   As a rough guide, this is typically 0.2–0.3° for laboratory Cu Kα data
   and 0.05–0.15° for synchrotron data. Too small a W misses the true cell;
-  a much larger W produces many false proposals.
+  a much larger W produces many false proposals. `--auto` measures σ and
+  sets W for you (see [Automatic choice](#automatic-choice---auto)).
   **Negative W**: each peak line then has a third number, the width of that
   peak, and all widths are multiplied by −W (`-1` keeps them as given,
   `-2` doubles them).
@@ -715,8 +720,9 @@ so
 **m ≈ 1.6 σ / W**  and  **Rp_true ≈ f_u + 1.6 σ / W**.
 
 - A **zero-point error** z adds to every misfit, because the search does not
-  refine the zero point (only the final refinement does): use σ + 1.25|z|
-  in place of σ.
+  refine the zero point (only the final refinement does): use
+  σ_eff = √(σ² + (1.25 z)²) in place of σ. This gives σ when z is small and
+  1.25|z| (a mean misfit of |z|) when the zero error dominates.
 - During the search each promising cell is refined inside the window, so
   the Rp the search reports is somewhat lower than this estimate. The
   formula is a cautious upper estimate, which is the right side to err on
@@ -757,14 +763,15 @@ correct cell has 0.099, and the search reports 0.087.
 
 1. **Estimate σ**, the precision of your peak positions in degrees 2θ.
    Take it from your peak fitting, or from a first run: the report gives
-   `sigma(2theta)` for every refined cell. Add 1.25|z| if the zero point is
-   not calibrated.
-2. **Set W ≈ 18–20 σ.** The correct cell then has m ≈ 0.08–0.09 even
-   before any refinement, well below the 0.15 limit, also when a few peaks
-   are worse than average. Much
-   larger widths (above about 25σ) multiply the wrong candidates and the
-   time without making the result more correct. With individual widths
-   (W < 0), apply the same rule to each peak: Wᵢ ≈ 18–20 σᵢ.
+   `sigma(2theta)` for every refined cell. If the zero shift z is clearly
+   larger than its esd, use σ_eff = √(σ² + (1.25 z)²).
+2. **Set W ≈ 16–20 σ.** The correct cell then has m ≈ 0.10–0.08 even
+   before any refinement, below the 0.15 limit also when a few peaks are
+   worse than average (`--auto` uses 16σ). Much larger widths (above about
+   25σ) multiply the wrong candidates and the time, and make the outcome
+   depend more on luck (see [`--auto`](#automatic-choice---auto)). With
+   individual widths (W < 0), apply the same rule to each peak:
+   Wᵢ ≈ 16–20 σᵢ.
 3. **Set Nind** to the number of peaks you cannot vouch for (gasket,
    pressure medium, diamond, other phases), plus 1. Estimate their
    intensity fraction f_u.
@@ -802,7 +809,7 @@ then be reduced.
 For the triclinic pattern above (σ = 0.005°, zero point calibrated, two weak
 extra peaks with about 1 % of the intensity, triclinic search):
 
-- W = 18–20 σ = 0.09–0.10° → **W = 0.09**;
+- W = 16–20 σ = 0.08–0.10° → **W = 0.09**;
 - **Nind = 3**;
 - Rp_true ≈ 0.01 + 1.6 × 0.005 / 0.09 ≈ 0.10 → **Rmax = 0.25**;
 - **Rmin = −1**, **Rmaxref = 0.40**, **Nruns = 3**.
@@ -813,6 +820,103 @@ extra peaks with about 1 % of the intensity, triclinic search):
  6. 8. 3. 5. 6. 8. 70. 100. 90. 115. 80. 100.
 100000000 3
 ```
+
+### Automatic choice: `--auto`
+
+```bash
+mcmaille NAME --auto
+```
+
+`--auto` applies the recipe above by itself, in **two passes**:
+
+1. **Pass 1** runs with the parameters of your input file, made permissive
+   so that the correct cell is neither cut short nor discarded: Rmin = −1
+   and Rmax = 0.35 (or your Rmax, if larger).
+2. **Calibration.** On the best cell of pass 1 the program measures:
+   - **σ**, the precision of the peak positions. It takes the residuals
+     2θ_obs + zero − 2θ_calc of the peaks within ±W/2, rejects those beyond
+     3σ (extra peaks that fall near a calculated line by chance), and takes
+     the rms of the others with the degrees of freedom of the fit (n − p);
+   - the **zero shift** z ± σ_z, from the final refinement.
+
+   From these it sets:
+
+   | parameter | value used in pass 2 |
+   |---|---|
+   | effective σ | σ_eff = √(σ² + 1.25² · max(0, z² − σ_z²)): a zero shift within its own uncertainty adds nothing |
+   | **W** | **16 σ_eff**, so that the correct cell has m ≈ 0.10, a margin of 0.05 below the fixed 0.15 limit. It is kept between ¼ and 4 times the W of pass 1. Individual widths (W < 0) keep their ratios, with their median set to 16 σ_eff |
+   | **Nind** | the number of peaks the pass-1 cell leaves unindexed at the new W, plus 1, and never less than the Nind of your file |
+   | **Rmax** | the expected Rp of the correct cell, f_u + (1 − f_u) · 1.6 σ_eff / W, plus 0.15, kept between 0.20 and 0.45 |
+   | **Rmin** | −1 |
+   | **Nruns** | at least 3 |
+
+   The mode, the crystal systems, the search limits, Ntests, Spar and Sang
+   stay as in your file. Pass 2 uses a different random seed (seed + 1
+   with `--seed`).
+3. **Pass 2** searches again with these values.
+4. **Check.** The best cells of the two passes are compared. If they are
+   not the same lattice, the screen and the report give a warning, and you
+   should compare the two reports before trusting either.
+
+**Why 16σ and not more?** A wider window does not lose the correct cell,
+but it lets wrong cells index more peaks by chance. It also makes the
+search produce many slightly wrong copies of the correct cell, so finding
+a good copy becomes a matter of luck. On the triclinic pattern above, a
+first version of `--auto` using about 25σ once ranked a wrong cell first.
+With 16σ, three runs with different seeds all gave the correct cell first,
+with W ≈ 0.10°, the value of the worked example.
+
+**Output files:**
+
+| file | contents |
+|---|---|
+| `NAME_report.txt` | the report of **pass 2**. At the top, an *AUTOMATIC PARAMETERS* section gives pass 1, the measured σ and zero shift, the derived parameters, pass 2 and the result of the check |
+| `NAME_cells.csv`, `NAME.ckm` | the cells of pass 2 |
+| `NAME_pass1_report.txt`, `NAME_pass1_cells.csv`, `NAME_pass1.ckm` | the same for pass 1 |
+| `NAME-auto.dat` | the input of pass 2, ready to use again (not written in the black box mode, whose files cannot hold W) |
+
+The results window shows pass 2, with the derived parameters in the
+*Search setup* tab; its *Run* button runs a single search with them.
+
+On the triclinic pattern above (W = 0.06 in the file):
+
+```
+ AUTO MODE - calibration on the best cell of pass 1:
+   Pass 1 : parameters of the input file, with Rmin = -1 and Rmax = 0.35
+            W = 0.0600 deg, Nind = 3 -> best cell:
+            triclinic P  a=4.3171 b=7.0360 c=7.4193  al=77.09 be=87.26 ga=87.58  V=219.30  Rp=0.080  21/26  Score=25.1
+   Measured on that cell (24 peaks within +-W/2, 1 rejected as outliers):
+            sigma(2theta) = 0.0060 deg, zero shift = +0.0049 +- 0.0047 deg
+            effective sigma for the search = 0.0063 deg (zero shift included)
+   Pass 2 parameters (README: "Choosing W, Nind, Rmin, Rmax and Rmaxref"):
+            W    = 16 x effective sigma = 0.1006 deg   (pass 1: 0.0600 deg = 9.5 sigma)
+            Nind = 3   (2 peak(s) unindexed at this W, 0.7 % of the intensity: #3 #10)
+            expected Rp of the correct cell = 0.106  ->  Rmax = 0.256, Rmin = -1, Nruns = 3
+
+ AUTO MODE - pass 2 of 2
+ Best cells:
+   #  system        L        a         b         c      alpha    beta   gamma        V     Rp    Ind    M(N)  Score
+   1  triclinic     P     4.3198    7.0364    7.4215  77.106  87.225  87.560    219.52  0.050 23/26    22.7   48.6
+   2  triclinic     P     4.9489    6.9478    7.5059 101.811  96.118  96.545    248.72  0.076 20/26    15.9   21.2
+   3  triclinic     P     4.4537    7.6078    7.6432  72.604  87.409  75.951    239.63  0.094 21/26    12.3   19.7
+ AUTO MODE: both passes give the same lattice (pass 1 27.2 s, pass 2 26.6 s).
+```
+
+Compared with pass 1, the correct cell now indexes more peaks (23/26
+instead of 21/26 within ±W/6) and stands out more clearly from the next
+cell (Score 48.6 against 21.2). On Example 1, whose W = 0.1° was already
+about 18σ, `--auto` sets W = 0.090° and gives the same cell in both passes.
+
+**Limits.**
+- `--auto` costs two searches, the second with at least 3 runs: typically
+  two to four times a single run.
+- It needs pass 1 to find the correct cell. If pass 1 finds no cell, the
+  program reports pass 1 and says that it could not calibrate. Then widen
+  the search limits, or raise W or Nind, by hand.
+- If pass 1 finds a wrong cell, the calibration is wrong too. The usual
+  signs are a large σ, many unindexed peaks, and two passes that disagree;
+  the warnings point to them.
+- It cannot be combined with the two-phase mode (Rmax > 0.5).
 
 ## Output files
 
@@ -1061,6 +1165,7 @@ on the same data:
 | `-t N`, `--threads N` | number of threads (default: all cores) |
 | `--seed S` | random seed, for reproducible runs with a given number of threads |
 | `--top N` | number of best cells detailed in the report (default 3) |
+| `--auto` | two-pass search: pass 1 with the parameters of the input file, then W, Nind and Rmax derived from the precision of the peak positions measured on the best cell, and pass 2 (see [Automatic choice](#automatic-choice---auto)) |
 | `--no-gui` | do not open the results window at the end |
 | `--time-limit SEC` | stop the searches after SEC seconds and write the results |
 | `--nsol-stop N` | stop a run when the same cell has been found more than N times (McMaille behaviour; default 5; `0` = never stop early) |

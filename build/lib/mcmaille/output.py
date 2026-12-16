@@ -198,7 +198,7 @@ def _hkl_str(h):
 #  Report
 # ---------------------------------------------------------------------------
 def write_report(path, inp, prob, opts, plan_reports, ranked, best,
-                 elapsed, log, interrupted, store, two_phase=None):
+                 elapsed, log, interrupted, store, two_phase=None, auto=None):
     now = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     L = []
     w = L.append
@@ -236,6 +236,18 @@ def write_report(path, inp, prob, opts, plan_reports, ranked, best,
     for msg in inp.warnings:
         w(' WARNING      : %s' % msg)
     w('')
+    if auto:
+        from .auto import summary_lines
+        w(THIN)
+        w(' AUTOMATIC PARAMETERS (--auto): this report is pass 2 of 2')
+        w(THIN)
+        for line in summary_lines(auto):
+            w(line)
+        if auto.get('auto_dat'):
+            w('   The pass-2 input is saved as %s.' % auto['auto_dat'])
+        w('   Search time: pass 1 %.1f s, pass 2 %.1f s.'
+          % (auto.get('time1', 0.0), auto.get('time2', 0.0)))
+        w('')
     if best:
         w(THIN)
         w(' RESULT AT A GLANCE')

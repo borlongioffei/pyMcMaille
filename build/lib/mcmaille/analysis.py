@@ -325,7 +325,7 @@ def _derived_jacobian(sysid, gc, z, use_zero):
     return G
 
 
-def refine_final(prob, sysid, cell, centring, refine_zero=True):
+def refine_final(prob, sysid, cell, centring, refine_zero=True, schedule=None):
     """Least squares refinement of the cell (and zero shift) on 2theta, with
     the uncertainties of all the derived quantities.
 
@@ -341,7 +341,8 @@ def refine_final(prob, sysid, cell, centring, refine_zero=True):
     last_assign = None
     # coarse-to-fine assignment windows: near-identical starting cells then
     # converge to the same least-squares minimum
-    schedule = [1.0, 0.5, NARROW, NARROW, NARROW, NARROW]
+    if schedule is None:
+        schedule = [1.0, 0.5, NARROW, NARROW, NARROW, NARROW]
     for outer, fac in enumerate(schedule):
         q, hkl = C.complete_lines(sysid, cell, prob.qcut * 1.05, centring)
         tt = C.two_theta(q, lam)
@@ -437,10 +438,35 @@ def refine_final(prob, sysid, cell, centring, refine_zero=True):
 # ---------------------------------------------------------------------------
 #  Figures of merit and peak table
 # ---------------------------------------------------------------------------
+def _fit_rp(prob, sysid, centring, ref):
+    """McMaille Rp (full column width) of a refined cell, zero shift applied."""
+    try:
+        q, _ = C.complete_lines(sysid, ref['cell'], prob.qcut * 1.05, centring)
+    except Exception:
+        return 1.0
+    tt = C.two_theta(q, prob.lam)
+    tt = np.sort(tt[np.isfinite(tt)]) - ref['zero']
+    if not len(tt):
+        return 1.0
+    return mcmaille_rp(tt, prob.tto, prob.w2, prob.iobs, 1.0)[0]
+
+
+def refine_best(prob, sysid, cell, centring, refine_zero=True):
+    """Final refinement started twice: with the assignment window narrowing
+    from W/2 (default) and with the narrow window W/6 from the start.  With
+    a wide W and a dense pattern the first can lock onto wrong reflections;
+    the result with the lower Rp is kept."""
+    ref = refine_final(prob, sysid, cell, centring, refine_zero)
+    alt = refine_final(prob, sysid, cell, centring, refine_zero, schedule=[NARROW] * 6)
+    if alt['nref'] and _fit_rp(prob, sysid, centring, alt) < _fit_rp(prob, sysid, centring, ref) - 1e-9:
+        return alt
+    return ref
+
+
 def analyse(prob, sol, refine_zero=True):
     sysid, centring = sol.sysid, sol.centring
     lam = prob.lam
-    ref = refine_final(prob, sysid, sol.cell, centring, refine_zero)
+    ref = refine_best(prob, sysid, sol.cell, centring, refine_zero)
     cell, z = ref['cell'], ref['zero']
     tto_c = prob.tto + z
     q, hkl = C.complete_lines(sysid, cell, prob.qcut * 1.05, centring)

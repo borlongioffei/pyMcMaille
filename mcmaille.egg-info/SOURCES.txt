@@ -4,6 +4,7 @@ pyproject.toml
 mcmaille/__init__.py
 mcmaille/__main__.py
 mcmaille/analysis.py
+mcmaille/auto.py
 mcmaille/cli.py
 mcmaille/crystal.py
 mcmaille/gui.py

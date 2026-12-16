@@ -59,6 +59,7 @@ pattern, change the peaks, the systems and the limits, and run again.
 - [Quick start](#quick-start)
 - [Input file](#input-file)
   - [Examples: Monte Carlo and grid search](#two-complete-examples-monte-carlo-and-grid-search)
+  - [What the intensities are used for](#what-the-intensities-are-used-for)
 - [Choosing W, Nind, Rmin, Rmax and Rmaxref](#choosing-w-nind-rmin-rmax-and-rmaxref)
   - [Automatic choice: `--auto`](#automatic-choice---auto)
 - [Output files](#output-files)
@@ -575,8 +576,9 @@ position  intensity  width     (W < 0)
   is smaller than the first, all values are d spacings. They are converted
   to 2θ with the wavelength, so the wavelength is needed even for d input.
   The zero point is then added. Positions must lie between 0 and 180°.
-- **Intensity**: any scale. The intensities weight Rp, so strong peaks
-  count more. You may lower the intensity of a few dominant peaks.
+- **Intensity**: any scale. The intensities only weight the profile factor
+  Rp, so strong peaks count more; see
+  [What the intensities are used for](#what-the-intensities-are-used-for).
 - **Width** (only when W < 0): the width of the peak in degrees 2θ,
   multiplied by −W.
 - **How many**: at least 3 (pyMcMaille), 12–20 recommended, at most 100. The
@@ -585,6 +587,75 @@ position  intensity  width     (W < 0)
   phase: remove the peaks of known impurities (Nind tolerates a few
   unknown ones). In the results window you can exclude peaks and save the
   file again: excluded peaks are written as `!` comment lines.
+
+#### What the intensities are used for
+
+> The intensities are **only weights in one quantity, the profile factor
+> Rp**. They are never compared with calculated intensities: the program
+> has no atomic model and computes reflection positions only.
+
+**Where they enter: Rp.** Every observed peak is matched to the nearest
+calculated reflection within ±W/2, and
+
+**Rp = [ Σ I(unindexed peaks) + Σ I · |Δ2θ| / (W/2) over the indexed peaks ] / Σ I(all peaks)**
+
+A strong peak left unindexed costs a lot and a weak one costs little; a
+misplaced strong peak weighs more than a misplaced weak one. Rp2, the
+misfit of the indexed peaks alone (fixed limit 0.15), is weighted the same
+way. Through Rp, the intensities influence:
+
+- the Monte Carlo search, which accepts moves that lower Rp;
+- which refined cells are kept (Rp < Rmax and Rp2 < 0.15), and when the
+  search stops (Rp < Rmin);
+- which copy of a lattice is kept when the search finds the same lattice
+  several times;
+- the final ranking, Score = 100 / (Rp · N₂₀) × symmetry factor;
+- the choice between the two final refinements (wide-first and
+  narrow-first window);
+- `--auto`, where Rmax comes from f_u, the intensity fraction of the peaks
+  the cell leaves unindexed;
+- the two-phase mode, through Rp2.
+
+**Where they play no role:**
+
+- **Assigning peaks to reflections** is purely by position: peaks are taken
+  in increasing 2θ, each to the closest free reflection.
+- **The least-squares refinements.** During the search the weights depend
+  only on d2θ/dQ. In the final refinement they are equal, or come from the
+  individual widths (W < 0). The cell parameters and their esd's therefore
+  do not depend on the intensities.
+- **Nind** counts peaks: a weak stray peak uses up one unindexed slot just
+  like a strong one.
+- **M(N) and F(N)** depend only on the positions and on the number of
+  calculated reflections.
+- **Lattice centring and supercell detection** use which reflections are
+  needed, not how strong they are. There is no check of absences beyond the
+  lattice centring, which is why the reported space group is the
+  holohedral one.
+- **The black box mode** keeps the first 20 peaks by angle, not the 20
+  strongest.
+
+They are also shown: as relative intensity in the peak tables of the
+report, and as the heights of the Lorentzians in the results window.
+
+**In practice:**
+
+- **The scale is arbitrary.** Only ratios matter, so peak heights or
+  integrated areas both work, as long as they are consistent.
+- **A strong peak the cell cannot explain dominates Rp.** In the diamond
+  anvil cell this is typically a gasket or pressure-medium line. It can
+  push the Rp of the correct cell above Rmax: remove known impurity peaks,
+  or lower their intensity, or raise Rmax. The original McMaille manual
+  gives the same advice for dominant peaks.
+- **A weak spurious peak barely changes Rp,** but it still takes one of the
+  Nind unindexed slots and can pull the refinement if it gets assigned.
+  Weak and doubtful peaks are better left out.
+- **If your intensities are unreliable** (spotty rings, strong preferred
+  orientation), you can give every peak the same intensity, for example 1.
+  Rp then counts peaks equally. The trade-off is that a strong, certain
+  peak no longer counts more than a weak, doubtful one.
+- **A peak with intensity 0** is ignored by Rp but still counts toward Nind
+  and in the refinements. The program warns about intensities ≤ 0.
 
 ### Black box mode
 
